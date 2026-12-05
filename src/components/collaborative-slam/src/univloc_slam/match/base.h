@@ -22,6 +22,29 @@ static constexpr unsigned int HAMMING_DIST_THR_LOW = 50;
 static constexpr unsigned int HAMMING_DIST_THR_HIGH = 100;
 static constexpr unsigned int MAX_HAMMING_DIST = 256;
 
+#ifdef USE_SIFT_FEATURES
+// Functional default: map (1 - correlation) into an ORB-like 0..256 distance so
+// existing matcher thresholds continue to compile. Retune on target HW (Phase 5).
+inline unsigned int compute_descriptor_distance_32(const cv::Mat & desc_1, const cv::Mat & desc_2)
+{
+  CV_Assert(desc_1.type() == CV_32F && desc_2.type() == CV_32F);
+  CV_Assert(desc_1.cols >= 128 && desc_2.cols >= 128);
+  const float * pa = desc_1.ptr<float>(0);
+  const float * pb = desc_2.ptr<float>(0);
+  float score = 0.0f;
+  for (int i = 0; i < 128; ++i) {
+    score += pa[i] * pb[i];
+  }
+  const float dist = (1.0f - score) * 128.0f;
+  if (dist <= 0.0f) {
+    return 0;
+  }
+  if (dist >= 255.0f) {
+    return 255;
+  }
+  return static_cast<unsigned int>(dist + 0.5f);
+}
+#else
 inline unsigned int compute_descriptor_distance_32(const cv::Mat & desc_1, const cv::Mat & desc_2)
 {
   // http://graphics.stanford.edu/~seander/bithacks.html#CountBitsSetParallel
@@ -54,6 +77,7 @@ inline unsigned int compute_descriptor_distance_32(const cv::Mat & desc_1, const
 
   return dist;
 }
+#endif
 
 inline unsigned int compute_descriptor_distance_64(const cv::Mat & desc_1, const cv::Mat & desc_2)
 {

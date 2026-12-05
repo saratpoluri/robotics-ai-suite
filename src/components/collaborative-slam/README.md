@@ -114,6 +114,7 @@ For GPU-accelerated feature extraction:
 
 - Intel Level Zero runtime and development headers (`libze1`, `libze-dev`)
 - Level Zero ORB extractor library (`liborb-lze-dev`), available exclusively through the Intel Robotics AI Suite (AMR) APT repository
+- For the SIFT front-end variant: `libsift-extractor-dev` from edge-ai-libraries (OpenCL-primary; mutually exclusive with `-lze`)
 
 #### Developer & Code Quality Tools (Optional)
 
@@ -394,6 +395,23 @@ Visual feature extraction (ORB extraction) can be offloaded to Intel® Arc™ gr
    *(Note: `-DUSE_GPU_CM=1` is supported as a backward-compatible alias).*
 
    When initialized, the tracker logs the Level Zero GPU kernel path and offloads ORB extraction to the GPU.
+
+### Intel SIFT front-end (`sift-extractor`)
+
+Optional compile-time SIFT feature path using edge-ai-libraries `sift-extractor` (Apache-2.0). **Mutually exclusive** with `USE_GPU_LEVEL_ZERO`. Early phases focus on functional integration; Arc timing and threshold/vocab retune happen on target HW.
+
+```bash
+# After installing libsift-extractor-dev (OpenCL build, no icpx required):
+colcon build --base-paths src --packages-select univloc_slam univloc_tracker univloc_server \
+  --cmake-args -DUSE_SIFT_EXTRACTOR=ON
+```
+
+Notes:
+
+- Descriptors are `CV_32F` 128-D; matcher distance is remapped for existing thresholds (functional defaults).
+- `univloc_msgs/msg/SiftDescriptor.msg` carries float descriptors; ORB `Descriptor.msg` remains for default builds.
+- Tracker and server must be the same `-sift` / `USE_SIFT_EXTRACTOR` build.
+- Provisional SIFT DBoW2 vocabulary and place-recognition BF verification still need to be completed before product tuning.
 
 ### Operating Mode Workflows
 

@@ -14,6 +14,8 @@
 
 #if defined(GPU_KERNEL_PATH)
 #include "orb_extractor.h"
+#elif defined(USE_SIFT_FEATURES)
+#include "feature/sift/sift_orb_compat.h"
 #else
 #include "feature/default/orb_extractor.h"
 #endif

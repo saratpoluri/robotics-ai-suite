@@ -2,6 +2,12 @@
 
 SLAM(Simultaneous localization and mapping) is a major research problem in the robotics community, where a great deal of effort has been devoted to developing new methods to maximize their robustness and reliability.
 
+## Intel SIFT front-end (optional)
+
+See [intel-sift/README.md](intel-sift/README.md) for the functional SIFT extractor/matcher scaffold (`WITH_SIFT_EXTRACTOR`) that links edge-ai-libraries `sift-extractor`.
+
+**License:** ORB-SLAM3 is GPLv3. Closed-source commercial products need a commercial license from the University of Zaragoza (`orbslam@unizar.es`). Swapping ORB features for SIFT does not change that. For an Apache-2.0 product path, use Collaborative SLAM’s `USE_SIFT_EXTRACTOR` variant instead.
+
 VSLAM (visual SLAM) utilizes camera(s) as the primary source of sensor input to sense the surrounding environment. This can be done either with a single camera, multiple cameras, and with or without an inertial measurement unit (IMU) that measure translational and rotational movements.
 
 Feature-based tracking algorithm is main-stream implementation for VSLAM, according to its real-time and simplified SLAM process.

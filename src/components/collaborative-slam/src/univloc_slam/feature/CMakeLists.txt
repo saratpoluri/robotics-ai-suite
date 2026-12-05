@@ -6,6 +6,21 @@ if (USE_GPU_LEVEL_ZERO)
     target_sources(${PROJECT_NAME}
                PRIVATE
                ${CMAKE_CURRENT_SOURCE_DIR}/orb_params.cc)
+elseif (USE_SIFT_EXTRACTOR)
+    target_sources(${PROJECT_NAME}
+               PRIVATE
+               ${CMAKE_CURRENT_SOURCE_DIR}/orb_params.h
+               ${CMAKE_CURRENT_SOURCE_DIR}/orb_params.cc
+               ${CMAKE_CURRENT_SOURCE_DIR}/sift/sift_orb_compat.h
+               ${CMAKE_CURRENT_SOURCE_DIR}/sift/sift_orb_compat.cc)
+    find_package(sift_extractor REQUIRED)
+    target_link_libraries(${PROJECT_NAME} PUBLIC sift_extractor::sift_extractor)
+    if(TARGET sift_extractor::sift_opencv_adapter)
+      target_link_libraries(${PROJECT_NAME} PUBLIC sift_extractor::sift_opencv_adapter)
+    endif()
+    target_compile_definitions(${PROJECT_NAME} PUBLIC USE_SIFT_FEATURES)
+    install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/sift/sift_orb_compat.h
+        DESTINATION ${OPENVSLAM_INCLUDE_INSTALL_DIR}/feature/sift)
 else()
     target_sources(${PROJECT_NAME}
                PRIVATE

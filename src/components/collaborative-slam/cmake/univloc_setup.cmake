@@ -38,11 +38,21 @@ endif()
 
 # GPU Level Zero acceleration option
 option(USE_GPU_LEVEL_ZERO "Enable Level Zero GPU acceleration for ORB extraction" OFF)
+# Intel sift-extractor front-end (mutually exclusive with Level Zero ORB)
+option(USE_SIFT_EXTRACTOR "Enable Intel sift-extractor SIFT feature front-end" OFF)
 if(USE_GPU_CM)
   set(USE_GPU_LEVEL_ZERO ON)
 endif()
 if(USE_GPU_LEVEL_ZERO)
   set(USE_GPU_CM ON)
+endif()
+if(USE_SIFT_EXTRACTOR AND USE_GPU_LEVEL_ZERO)
+  message(FATAL_ERROR
+    "USE_SIFT_EXTRACTOR and USE_GPU_LEVEL_ZERO are mutually exclusive. "
+    "Build separate package variants (-sift vs -lze).")
+endif()
+if(USE_SIFT_EXTRACTOR)
+  message(STATUS "SIFT extractor front-end enabled (sift_extractor)")
 endif()
 
 # Set USE_PREBUILT_DEPS based on ROS distribution

@@ -24,6 +24,7 @@ if("$ENV{ROS_VERSION}" EQUAL "1")
   add_message_files(
     FILES
     Descriptor.msg
+    SiftDescriptor.msg
     CvKeypoint.msg
     Keyframe.msg
     KeyframeUpdate.msg
@@ -57,6 +58,7 @@ elseif("$ENV{ROS_VERSION}" EQUAL "2")
 
   set(INTERFACES_LIST
       "msg/Descriptor.msg"
+      "msg/SiftDescriptor.msg"
       "msg/CvKeypoint.msg"
       "msg/Keyframe.msg"
       "msg/KeyframeUpdate.msg"
