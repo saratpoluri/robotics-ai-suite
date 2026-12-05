@@ -409,9 +409,10 @@ colcon build --base-paths src --packages-select univloc_slam univloc_tracker uni
 Notes:
 
 - Descriptors are `CV_32F` 128-D; matcher distance is remapped for existing thresholds (functional defaults).
-- `univloc_msgs/msg/SiftDescriptor.msg` carries float descriptors; ORB `Descriptor.msg` remains for default builds.
-- Tracker and server must be the same `-sift` / `USE_SIFT_EXTRACTOR` build.
-- Provisional SIFT DBoW2 vocabulary and place-recognition BF verification still need to be completed before product tuning.
+- `univloc_msgs/msg/SiftDescriptor.msg` + `feature_type` on Keyframe/Landmark carry float descriptors; ORB `Descriptor.msg` remains for default builds.
+- Tracker and server must be the same `-sift` / `USE_SIFT_EXTRACTOR` build (connect-time checks on `feature_type`).
+- Point `Tracker.vocab` / vocab path at a SIFT DBoW2 file (train a provisional one with OpenCV CPU via orb-slam3-sample `intel-sift/scripts/train_sift_vocab.py`). Quality retune is Phase 5 on Arc.
+- Launch the same as ORB; the feature front-end is compile-time only (no extra launch flag).
 
 ### Operating Mode Workflows
 

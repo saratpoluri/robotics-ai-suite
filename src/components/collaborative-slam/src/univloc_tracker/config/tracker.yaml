@@ -61,7 +61,12 @@ univloc_tracker:
   num_lost_frames_to_reset: 0
 
   # Vocabulary file, either filename under the config folder or an absolute path
+  # For USE_SIFT_EXTRACTOR builds, point this at a SIFT DBoW2 vocab (e.g. sift_vocab.dbow2)
+  # produced offline; provisional leaf centers from train_sift_vocab.py are for experiments only.
   vocabulary: 'orb_vocab.dbow2'
+
+  # Feature front-end is compile-time (ORB default, -lze, or -DUSE_SIFT_EXTRACTOR).
+  # feature_type on Keyframe/Landmark msgs must match the server build.
 
   # Whether to publish the estimated pose onto /tf
   publish_tf: true

@@ -1,0 +1,21 @@
+%YAML:1.0
+
+# Example: copy ORBextractor / Camera blocks from Examples/Monocular/EuRoC.yaml
+# and add the Feature.type keys below. Full camera calibration omitted — merge
+# into a real EuRoC yaml before running.
+
+# Feature.type: ORB (default) | SIFT
+Feature.type: "SIFT"
+# opencl | sycl | auto — requires WITH_SIFT_EXTRACTOR and libsift-extractor-dev
+Feature.siftBackend: "opencl"
+
+# When using SIFT, point System at a provisional SIFT vocabulary (see
+# intel-sift/scripts/train_sift_vocab.py). Full DBoW2 binary packaging is TBD;
+# until then place recognition recall may be limited — functional wiring only.
+# Vocabulary: "/opt/intel/orb-slam3/Vocabulary/SIFTvoc.txt"
+
+ORBextractor.nFeatures: 1000
+ORBextractor.scaleFactor: 1.2
+ORBextractor.nLevels: 8
+ORBextractor.iniThFAST: 20
+ORBextractor.minThFAST: 7

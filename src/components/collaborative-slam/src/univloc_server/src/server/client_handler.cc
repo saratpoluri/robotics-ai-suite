@@ -544,6 +544,27 @@ Keyframe * ClientHandler::create_monocular_keyframe_from_msg(
   }
 
   cv::Mat mv_descriptors;
+#ifdef USE_SIFT_FEATURES
+  if (keyframe_msg.feature_type != 1) {
+    spdlog::error(
+      "SIFT server received keyframe with feature_type={} (expected 1). "
+      "Tracker and server must both be USE_SIFT_EXTRACTOR builds.",
+      keyframe_msg.feature_type);
+  }
+  const int iBoundX = static_cast<int>(keyframe_msg.mv_sift_descriptors.size());
+  mv_descriptors = cv::Mat(iBoundX, 128, CV_32F);
+  for (int idx = 0; idx < iBoundX; ++idx) {
+    float * row = mv_descriptors.ptr<float>(idx);
+    for (int idy = 0; idy < 128; ++idy) {
+      row[idy] = keyframe_msg.mv_sift_descriptors[static_cast<size_t>(idx)].m_descriptor[static_cast<size_t>(idy)];
+    }
+  }
+#else
+  if (keyframe_msg.feature_type == 1) {
+    spdlog::error(
+      "ORB server received SIFT keyframe (feature_type=1). "
+      "Install matching tracker/server feature builds.");
+  }
   Descriptor_Msg TempDesc = keyframe_msg.mv_descriptors[0];
   int iBoundY = static_cast<int>(TempDesc.m_descriptor.size());
   int iBoundX = static_cast<int>(keyframe_msg.mv_descriptors.size());
@@ -555,6 +576,7 @@ Keyframe * ClientHandler::create_monocular_keyframe_from_msg(
       mv_descriptors.at<uint8_t>(idx, idy) = DescMsg.m_descriptor[idy];
     }
   }
+#endif
   KeyframeID id = keyframe_msg.mn_id;
   double timestamp = keyframe_msg.md_timestamp;
   KeyframeID src_frm_id = keyframe_msg.mn_src_frame_id;
@@ -663,6 +685,24 @@ Keyframe * ClientHandler::create_rgbd_keyframe_from_msg(
   }
 
   cv::Mat mv_descriptors;
+#ifdef USE_SIFT_FEATURES
+  if (keyframe_msg.feature_type != 1) {
+    spdlog::error(
+      "SIFT server received RGBD keyframe with feature_type={} (expected 1).",
+      keyframe_msg.feature_type);
+  }
+  const int iBoundX = static_cast<int>(keyframe_msg.mv_sift_descriptors.size());
+  mv_descriptors = cv::Mat(iBoundX, 128, CV_32F);
+  for (int idx = 0; idx < iBoundX; ++idx) {
+    float * row = mv_descriptors.ptr<float>(idx);
+    for (int idy = 0; idy < 128; ++idy) {
+      row[idy] = keyframe_msg.mv_sift_descriptors[static_cast<size_t>(idx)].m_descriptor[static_cast<size_t>(idy)];
+    }
+  }
+#else
+  if (keyframe_msg.feature_type == 1) {
+    spdlog::error("ORB server received SIFT RGBD keyframe (feature_type=1).");
+  }
   Descriptor_Msg TempDesc = keyframe_msg.mv_descriptors[0];
   int iBoundY = static_cast<int>(TempDesc.m_descriptor.size());
   int iBoundX = static_cast<int>(keyframe_msg.mv_descriptors.size());
@@ -674,6 +714,7 @@ Keyframe * ClientHandler::create_rgbd_keyframe_from_msg(
       mv_descriptors.at<uint8_t>(idx, idy) = DescMsg.m_descriptor[idy];
     }
   }
+#endif
   KeyframeID id = keyframe_msg.mn_id;
   double timestamp = keyframe_msg.md_timestamp;
   KeyframeID src_frm_id = keyframe_msg.mn_src_frame_id;

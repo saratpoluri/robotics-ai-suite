@@ -2,29 +2,37 @@
 
 Run on any machine with build deps. **Do not** treat timings as product gates.
 
-## sift-extractor (edge-ai-libraries)
+## Done without OpenCL / Arc (this workstation)
+
+- [x] ORB-SLAM3 `Feature.type` + Tracking/Frame mono wiring + float `DescriptorDistance` (in-tree / `intel-sift/patches/0006-…`)
+- [x] `intel-sift` apply script + FSIFT + `train_sift_vocab.py` + EuRoC SIFT yaml notes
+- [x] Host `test_sift_matcher_host` (OpenCV CPU) passes
+- [x] Collab `USE_SIFT_EXTRACTOR` + `sift_orb_compat` + L2 remap + msgs + JSON map I/O
+- [x] Collab Keyframe **and** Landmark SIFT wire encode/decode + `feature_type` connect checks
+- [x] Collab `-sift` PROVIDES/CONFLICTS/REPLACES + `univloc-slam-sift.links` (humble/jazzy/lyrical)
+- [x] Docs: plan, this checklist, Collab/ORB intel-sift READMEs
+
+## sift-extractor (edge-ai-libraries) — needs OpenCL ICD
 
 - [ ] Configure OpenCL-only: `-DSIFT_ENABLE_SYCL=OFF -DSIFT_ENABLE_OPENCL=ON -DSIFT_BUILD_OPENCV_ADAPTER=ON -DSIFT_BUILD_TESTS=ON`
-- [ ] `ctest -R sift_extractor.host_match` passes (CPU; no GPU required)
+- [ ] `ctest -R sift_extractor.host_match` passes (CPU; no GPU required for that test)
 - [ ] Headers install includes `match.hpp`; `SiftFeature` has `octave`/`layer`
 - [ ] `debian/` builds OpenCL-primary packages without `icpx`
 
-## ORB-SLAM3 sample (GPL path)
+## ORB-SLAM3 sample (GPL path) — needs libsift + OpenCL ICD
 
-- [ ] `ORB_SLAM3` sources present; `./intel-sift/apply_sift_frontend.sh`
+- [x] `ORB_SLAM3` sources present; `./intel-sift/apply_sift_frontend.sh`
 - [ ] Configure with `-DWITH_SIFT_EXTRACTOR=ON` after `libsift-extractor-dev` install
 - [ ] Library links `SIFTextractor` / `SIFTmatcher`
-- [ ] README license callout present
-- [ ] Remaining: Tracking/Frame/BoW wiring + EuRoC smoke (pre-HW)
+- [x] README license callout present
+- [ ] EuRoC mono smoke (SIFT mode starts / tracks)
 
-## Collaborative SLAM (Apache path)
+## Collaborative SLAM (Apache path) — needs libsift + OpenCL ICD
 
 - [ ] Configure with `-DUSE_SIFT_EXTRACTOR=ON` (not with `-DUSE_GPU_LEVEL_ZERO`)
 - [ ] `univloc_slam` compiles `feature/sift/sift_orb_compat.*` and defines `USE_SIFT_FEATURES`
-- [ ] Tracker includes sift compat header; distance remap in `match/base.h` active
-- [ ] `SiftDescriptor.msg` present
-- [ ] Tracker+server same build variant
-- [ ] Remaining: SIFT vocab artifact, msg serialization path, launch example, full reloc/merge BF
+- [ ] Tracker+server same build variant; keyframe/landmark SIFT path exercised
+- [ ] Load provisional SIFT vocab; reloc/merge hooks reachable
 
 ## Stop here until target HW
 

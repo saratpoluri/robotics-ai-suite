@@ -1,0 +1,657 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 016e743..5523dad 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -388,3 +388,20 @@ if(realsense2_FOUND)
+             Examples_old/Stereo-Inertial/stereo_inertial_realsense_D435i.cc)
+     target_link_libraries(stereo_inertial_realsense_D435i_old ${PROJECT_NAME})
+ endif()
++
++# --- WITH_SIFT_EXTRACTOR Intel SIFT front-end ---
++option(WITH_SIFT_EXTRACTOR "Build Intel SIFT front-end (sift_extractor)" OFF)
++if(WITH_SIFT_EXTRACTOR)
++  find_package(sift_extractor REQUIRED)
++  target_sources(${PROJECT_NAME} PRIVATE
++    src/SIFTextractor.cc
++    src/SIFTmatcher.cc
++    include/SIFTextractor.h
++    include/SIFTmatcher.h)
++  target_link_libraries(${PROJECT_NAME} PUBLIC sift_extractor::sift_extractor)
++  if(TARGET sift_extractor::sift_opencv_adapter)
++    target_link_libraries(${PROJECT_NAME} PUBLIC sift_extractor::sift_opencv_adapter)
++  endif()
++  target_compile_definitions(${PROJECT_NAME} PUBLIC WITH_SIFT_EXTRACTOR=1)
++  message(STATUS "Intel SIFT front-end enabled")
++endif()
+diff --git a/include/Frame.h b/include/Frame.h
+index 572073f..deab939 100644
+--- a/include/Frame.h
++++ b/include/Frame.h
+@@ -49,6 +49,7 @@ class KeyFrame;
+ class ConstraintPoseImu;
+ class GeometricCamera;
+ class ORBextractor;
++class SIFTextractor;
+ 
+ class Frame
+ {
+@@ -65,7 +66,8 @@ public:
+     Frame(const cv::Mat &imGray, const cv::Mat &imDepth, const double &timeStamp, ORBextractor* extractor,ORBVocabulary* voc, cv::Mat &K, cv::Mat &distCoef, const float &bf, const float &thDepth, GeometricCamera* pCamera,Frame* pPrevF = static_cast<Frame*>(NULL), const IMU::Calib &ImuCalib = IMU::Calib());
+ 
+     // Constructor for Monocular cameras.
+-    Frame(const cv::Mat &imGray, const double &timeStamp, ORBextractor* extractor,ORBVocabulary* voc, GeometricCamera* pCamera, cv::Mat &distCoef, const float &bf, const float &thDepth, Frame* pPrevF = static_cast<Frame*>(NULL), const IMU::Calib &ImuCalib = IMU::Calib());
++    // Optional siftLeft: when non-null (WITH_SIFT_EXTRACTOR), ExtractORB uses SIFT.
++    Frame(const cv::Mat &imGray, const double &timeStamp, ORBextractor* extractor,ORBVocabulary* voc, GeometricCamera* pCamera, cv::Mat &distCoef, const float &bf, const float &thDepth, Frame* pPrevF = static_cast<Frame*>(NULL), const IMU::Calib &ImuCalib = IMU::Calib(), SIFTextractor* siftLeft = static_cast<SIFTextractor*>(NULL));
+ 
+     // Destructor
+     // ~Frame();
+@@ -194,6 +196,9 @@ public:
+ 
+     // Feature extractor. The right is used only in the stereo case.
+     ORBextractor* mpORBextractorLeft, *mpORBextractorRight;
++    // Optional Intel SIFT front-end (null => classic ORB extract path).
++    SIFTextractor* mpSIFTextractorLeft = static_cast<SIFTextractor*>(NULL);
++    SIFTextractor* mpSIFTextractorRight = static_cast<SIFTextractor*>(NULL);
+ 
+     // Frame timestamp.
+     double mTimeStamp;
+diff --git a/include/SIFTextractor.h b/include/SIFTextractor.h
+new file mode 100644
+index 0000000..a3d7408
+--- /dev/null
++++ b/include/SIFTextractor.h
+@@ -0,0 +1,63 @@
++/**
++* Intel SIFT front-end for ORB-SLAM3 using edge-ai-libraries sift_extractor.
++* GPL-3.0-or-later applies via ORB-SLAM3; sift_extractor itself is Apache-2.0.
++*/
++#ifndef SIFTEXTRACTOR_H
++#define SIFTEXTRACTOR_H
++
++#include <memory>
++#include <string>
++#include <vector>
++
++#include <opencv2/core/core.hpp>
++
++namespace ORB_SLAM3
++{
++
++// Drop-in style extractor that produces float32 128-D SIFT descriptors and
++// OpenCV keypoints with octave filled from sift_extractor.
++class SIFTextractor
++{
++public:
++    // nfeatures caps post-extraction; scaleFactor/nlevels seed sigma tables for
++    // ORB-SLAM3 scale-aware geometry (SIFT octaves are mapped into this ladder).
++    SIFTextractor(int nfeatures, float scaleFactor, int nlevels,
++                  const std::string &backend = "opencl");
++
++    ~SIFTextractor();
++
++    // Same call signature as ORBextractor::operator(). Mask is applied via
++    // sift_extractor::filter_features_by_mask when non-empty (CV_8U, 0=reject).
++    int operator()(cv::InputArray image, cv::InputArray mask,
++                   std::vector<cv::KeyPoint> &keypoints,
++                   cv::OutputArray descriptors,
++                   std::vector<int> &vLappingArea);
++
++    int GetLevels() const { return nlevels_; }
++    float GetScaleFactor() const { return scaleFactor_; }
++    std::vector<float> GetScaleFactors() const { return mvScaleFactor_; }
++    std::vector<float> GetInverseScaleFactors() const { return mvInvScaleFactor_; }
++    std::vector<float> GetScaleSigmaSquares() const { return mvLevelSigma2_; }
++    std::vector<float> GetInverseScaleSigmaSquares() const { return mvInvLevelSigma2_; }
++
++private:
++    void EnsureExtractor(int width, int height);
++    void BuildScaleTables();
++
++    int nfeatures_;
++    float scaleFactor_;
++    int nlevels_;
++    std::string backend_name_;
++
++    std::vector<float> mvScaleFactor_;
++    std::vector<float> mvInvScaleFactor_;
++    std::vector<float> mvLevelSigma2_;
++    std::vector<float> mvInvLevelSigma2_;
++
++    struct Impl;
++    std::unique_ptr<Impl> impl_;
++};
++
++} // namespace ORB_SLAM3
++
++#endif
+diff --git a/include/SIFTmatcher.h b/include/SIFTmatcher.h
+new file mode 100644
+index 0000000..72ed31b
+--- /dev/null
++++ b/include/SIFTmatcher.h
+@@ -0,0 +1,30 @@
++/**
++* Float SIFT descriptor helpers for ORB-SLAM3 (L2 / correlation + Lowe ratio).
++* Use when Frame/KeyFrame descriptors are CV_32F 128-D instead of ORB CV_8U 32.
++*/
++#ifndef SIFTMATCHER_H
++#define SIFTMATCHER_H
++
++#include <opencv2/core/core.hpp>
++#include <utility>
++#include <vector>
++
++namespace ORB_SLAM3
++{
++
++class SIFTmatcher
++{
++public:
++    // Dot-product score for L2-normalized SIFT rows (higher is better).
++    static float DescriptorScore(const cv::Mat &a, const cv::Mat &b);
++
++    // Lowe ratio on correlation scores: accept if second/best < nnratio.
++    // Returns (query_idx, train_idx) pairs.
++    static std::vector<std::pair<int, int>>
++    MatchBruteForce(const cv::Mat &descriptors1, const cv::Mat &descriptors2,
++                    float nnratio = 0.8f, bool mutual = true);
++};
++
++} // namespace ORB_SLAM3
++
++#endif
+diff --git a/include/Tracking.h b/include/Tracking.h
+index 863c98e..e5d2d31 100644
+--- a/include/Tracking.h
++++ b/include/Tracking.h
+@@ -32,6 +32,9 @@
+ #include "ORBVocabulary.h"
+ #include "KeyFrameDatabase.h"
+ #include "ORBextractor.h"
++#ifdef WITH_SIFT_EXTRACTOR
++#include "SIFTextractor.h"
++#endif
+ #include "MapDrawer.h"
+ #include "System.h"
+ #include "ImuTypes.h"
+@@ -260,6 +263,13 @@ protected:
+     //ORB
+     ORBextractor* mpORBextractorLeft, *mpORBextractorRight;
+     ORBextractor* mpIniORBextractor;
++#ifdef WITH_SIFT_EXTRACTOR
++    SIFTextractor* mpSIFTextractorLeft = nullptr;
++    SIFTextractor* mpSIFTextractorRight = nullptr;
++    SIFTextractor* mpIniSIFTextractor = nullptr;
++    bool mbUseSIFT = false;
++    std::string mSiftBackend = "opencl";
++#endif
+ 
+     //BoW
+     ORBVocabulary* mpORBVocabulary;
+diff --git a/src/Frame.cc b/src/Frame.cc
+index a04c312..ab64c7b 100644
+--- a/src/Frame.cc
++++ b/src/Frame.cc
+@@ -22,6 +22,9 @@
+ #include "MapPoint.h"
+ #include "KeyFrame.h"
+ #include "ORBextractor.h"
++#ifdef WITH_SIFT_EXTRACTOR
++#include "SIFTextractor.h"
++#endif
+ #include "Converter.h"
+ #include "ORBmatcher.h"
+ #include "GeometricCamera.h"
+@@ -286,8 +289,9 @@ Frame::Frame(const cv::Mat &imGray, const cv::Mat &imDepth, const double &timeSt
+ }
+ 
+ 
+-Frame::Frame(const cv::Mat &imGray, const double &timeStamp, ORBextractor* extractor,ORBVocabulary* voc, GeometricCamera* pCamera, cv::Mat &distCoef, const float &bf, const float &thDepth, Frame* pPrevF, const IMU::Calib &ImuCalib)
++Frame::Frame(const cv::Mat &imGray, const double &timeStamp, ORBextractor* extractor,ORBVocabulary* voc, GeometricCamera* pCamera, cv::Mat &distCoef, const float &bf, const float &thDepth, Frame* pPrevF, const IMU::Calib &ImuCalib, SIFTextractor* siftLeft)
+     :mpcpi(NULL),mpORBvocabulary(voc),mpORBextractorLeft(extractor),mpORBextractorRight(static_cast<ORBextractor*>(NULL)),
++     mpSIFTextractorLeft(siftLeft), mpSIFTextractorRight(static_cast<SIFTextractor*>(NULL)),
+      mTimeStamp(timeStamp), mK(static_cast<Pinhole*>(pCamera)->toK()), mK_(static_cast<Pinhole*>(pCamera)->toK_()), mDistCoef(distCoef.clone()), mbf(bf), mThDepth(thDepth),
+      mImuCalib(ImuCalib), mpImuPreintegrated(NULL),mpPrevFrame(pPrevF),mpImuPreintegratedFrame(NULL), mpReferenceKF(static_cast<KeyFrame*>(NULL)), mbIsSet(false), mbImuPreintegrated(false), mpCamera(pCamera),
+      mpCamera2(nullptr), mbHasPose(false), mbHasVelocity(false)
+@@ -295,16 +299,31 @@ Frame::Frame(const cv::Mat &imGray, const double &timeStamp, ORBextractor* extra
+     // Frame ID
+     mnId=nNextId++;
+ 
+-    // Scale Level Info
+-    mnScaleLevels = mpORBextractorLeft->GetLevels();
+-    mfScaleFactor = mpORBextractorLeft->GetScaleFactor();
+-    mfLogScaleFactor = log(mfScaleFactor);
+-    mvScaleFactors = mpORBextractorLeft->GetScaleFactors();
+-    mvInvScaleFactors = mpORBextractorLeft->GetInverseScaleFactors();
+-    mvLevelSigma2 = mpORBextractorLeft->GetScaleSigmaSquares();
+-    mvInvLevelSigma2 = mpORBextractorLeft->GetInverseScaleSigmaSquares();
++    // Scale Level Info (prefer SIFT extractor tables when active)
++#ifdef WITH_SIFT_EXTRACTOR
++    if(mpSIFTextractorLeft)
++    {
++        mnScaleLevels = mpSIFTextractorLeft->GetLevels();
++        mfScaleFactor = mpSIFTextractorLeft->GetScaleFactor();
++        mfLogScaleFactor = log(mfScaleFactor);
++        mvScaleFactors = mpSIFTextractorLeft->GetScaleFactors();
++        mvInvScaleFactors = mpSIFTextractorLeft->GetInverseScaleFactors();
++        mvLevelSigma2 = mpSIFTextractorLeft->GetScaleSigmaSquares();
++        mvInvLevelSigma2 = mpSIFTextractorLeft->GetInverseScaleSigmaSquares();
++    }
++    else
++#endif
++    {
++        mnScaleLevels = mpORBextractorLeft->GetLevels();
++        mfScaleFactor = mpORBextractorLeft->GetScaleFactor();
++        mfLogScaleFactor = log(mfScaleFactor);
++        mvScaleFactors = mpORBextractorLeft->GetScaleFactors();
++        mvInvScaleFactors = mpORBextractorLeft->GetInverseScaleFactors();
++        mvLevelSigma2 = mpORBextractorLeft->GetScaleSigmaSquares();
++        mvInvLevelSigma2 = mpORBextractorLeft->GetInverseScaleSigmaSquares();
++    }
+ 
+-    // ORB extraction
++    // ORB / SIFT extraction
+ #ifdef REGISTER_TIMES
+     std::chrono::steady_clock::time_point time_StartExtORB = std::chrono::steady_clock::now();
+ #endif
+@@ -418,6 +437,18 @@ void Frame::AssignFeaturesToGrid()
+ void Frame::ExtractORB(int flag, const cv::Mat &im, const int x0, const int x1)
+ {
+     vector<int> vLapping = {x0,x1};
++#ifdef WITH_SIFT_EXTRACTOR
++    if(mpSIFTextractorLeft && flag==0)
++    {
++        monoLeft = (*mpSIFTextractorLeft)(im,cv::Mat(),mvKeys,mDescriptors,vLapping);
++        return;
++    }
++    if(mpSIFTextractorRight && flag==1)
++    {
++        monoRight = (*mpSIFTextractorRight)(im,cv::Mat(),mvKeysRight,mDescriptorsRight,vLapping);
++        return;
++    }
++#endif
+     if(flag==0)
+         monoLeft = (*mpORBextractorLeft)(im,cv::Mat(),mvKeys,mDescriptors,vLapping);
+     else
+diff --git a/src/ORBmatcher.cc b/src/ORBmatcher.cc
+index 9129683..2c6dc0f 100644
+--- a/src/ORBmatcher.cc
++++ b/src/ORBmatcher.cc
+@@ -2055,8 +2055,25 @@ namespace ORB_SLAM3
+ 
+ // Bit set count operation from
+ // http://graphics.stanford.edu/~seander/bithacks.html#CountBitsSetParallel
++// When descriptors are CV_32F 128-D (SIFT), map (1 - correlation) into an
++// ORB-like integer distance so existing thresholds continue to compile.
+     int ORBmatcher::DescriptorDistance(const cv::Mat &a, const cv::Mat &b)
+     {
++        if(a.type() == CV_32F || b.type() == CV_32F)
++        {
++            CV_Assert(a.type() == CV_32F && b.type() == CV_32F);
++            CV_Assert(a.cols >= 128 && b.cols >= 128);
++            const float *pa = a.ptr<float>(0);
++            const float *pb = b.ptr<float>(0);
++            float score = 0.0f;
++            for(int i = 0; i < 128; ++i)
++                score += pa[i] * pb[i];
++            const float dist = (1.0f - score) * 128.0f;
++            if(dist <= 0.0f) return 0;
++            if(dist >= 255.0f) return 255;
++            return static_cast<int>(dist + 0.5f);
++        }
++
+         const int *pa = a.ptr<int32_t>();
+         const int *pb = b.ptr<int32_t>();
+ 
+diff --git a/src/SIFTextractor.cc b/src/SIFTextractor.cc
+new file mode 100644
+index 0000000..5c8042c
+--- /dev/null
++++ b/src/SIFTextractor.cc
+@@ -0,0 +1,144 @@
++/**
++* Intel SIFT front-end for ORB-SLAM3 using edge-ai-libraries sift_extractor.
++*/
++#include "SIFTextractor.h"
++
++#include <sift_extractor/extractor.hpp>
++#include <sift_extractor/features.hpp>
++#include <sift_extractor/match.hpp>
++#include <sift_extractor/opencv_adapter.hpp>
++
++#include <algorithm>
++#include <cmath>
++#include <stdexcept>
++
++namespace ORB_SLAM3
++{
++
++struct SIFTextractor::Impl
++{
++    std::unique_ptr<sift_extractor::Extractor> extractor;
++    int width = 0;
++    int height = 0;
++};
++
++SIFTextractor::SIFTextractor(int nfeatures, float scaleFactor, int nlevels,
++                             const std::string &backend)
++    : nfeatures_(nfeatures),
++      scaleFactor_(scaleFactor),
++      nlevels_(nlevels),
++      backend_name_(backend),
++      impl_(std::make_unique<Impl>())
++{
++    BuildScaleTables();
++}
++
++SIFTextractor::~SIFTextractor() = default;
++
++void SIFTextractor::BuildScaleTables()
++{
++    mvScaleFactor_.resize(static_cast<std::size_t>(nlevels_));
++    mvInvScaleFactor_.resize(static_cast<std::size_t>(nlevels_));
++    mvLevelSigma2_.resize(static_cast<std::size_t>(nlevels_));
++    mvInvLevelSigma2_.resize(static_cast<std::size_t>(nlevels_));
++    mvScaleFactor_[0] = 1.0f;
++    mvLevelSigma2_[0] = 1.0f;
++    for (int i = 1; i < nlevels_; ++i)
++    {
++        mvScaleFactor_[static_cast<std::size_t>(i)] =
++            mvScaleFactor_[static_cast<std::size_t>(i - 1)] * scaleFactor_;
++        mvLevelSigma2_[static_cast<std::size_t>(i)] =
++            mvScaleFactor_[static_cast<std::size_t>(i)] *
++            mvScaleFactor_[static_cast<std::size_t>(i)];
++    }
++    for (int i = 0; i < nlevels_; ++i)
++    {
++        mvInvScaleFactor_[static_cast<std::size_t>(i)] =
++            1.0f / mvScaleFactor_[static_cast<std::size_t>(i)];
++        mvInvLevelSigma2_[static_cast<std::size_t>(i)] =
++            1.0f / mvLevelSigma2_[static_cast<std::size_t>(i)];
++    }
++}
++
++void SIFTextractor::EnsureExtractor(int width, int height)
++{
++    if (impl_->extractor && impl_->width == width && impl_->height == height)
++        return;
++
++    sift_extractor::Backend backend = sift_extractor::Backend::Auto;
++    if (backend_name_ == "opencl")
++        backend = sift_extractor::Backend::OpenCL;
++    else if (backend_name_ == "sycl")
++        backend = sift_extractor::Backend::Sycl;
++    else if (backend_name_ == "auto")
++        backend = sift_extractor::Backend::Auto;
++    else
++        throw std::invalid_argument("SIFTextractor: unknown backend " + backend_name_);
++
++    impl_->extractor =
++        std::make_unique<sift_extractor::Extractor>(width, height, backend);
++    impl_->width = width;
++    impl_->height = height;
++}
++
++int SIFTextractor::operator()(cv::InputArray _image, cv::InputArray _mask,
++                              std::vector<cv::KeyPoint> &keypoints,
++                              cv::OutputArray _descriptors,
++                              std::vector<int> & /*vLappingArea*/)
++{
++    cv::Mat image = _image.getMat();
++    if (image.empty())
++        return 0;
++    if (image.channels() == 3)
++        cv::cvtColor(image, image, cv::COLOR_BGR2GRAY);
++    else if (image.channels() == 4)
++        cv::cvtColor(image, image, cv::COLOR_BGRA2GRAY);
++
++    EnsureExtractor(image.cols, image.rows);
++
++    auto features = sift_extractor::opencv::extract(*impl_->extractor, image);
++
++    cv::Mat mask = _mask.getMat();
++    if (!mask.empty())
++    {
++        if (mask.type() != CV_8UC1 || mask.cols != image.cols || mask.rows != image.rows)
++            throw std::invalid_argument("SIFTextractor: mask must be CV_8UC1 image-sized");
++        if (!mask.isContinuous())
++            mask = mask.clone();
++        features = sift_extractor::filter_features_by_mask(
++            features, mask.ptr<unsigned char>(), mask.cols, mask.rows);
++    }
++
++    sift_extractor::assign_octave_from_scale(features);
++
++    // Cap by response if over budget (functional default; retune on target HW).
++    if (nfeatures_ > 0 &&
++        static_cast<int>(features.size()) > nfeatures_)
++    {
++        std::partial_sort(features.begin(),
++                          features.begin() + nfeatures_, features.end(),
++                          [](const sift_extractor::SiftFeature &a,
++                             const sift_extractor::SiftFeature &b) {
++                              return a.response > b.response;
++                          });
++        features.resize(static_cast<std::size_t>(nfeatures_));
++    }
++
++    cv::Mat descriptors;
++    sift_extractor::opencv::to_opencv(features, keypoints, descriptors);
++
++    // Clamp octave into the configured ladder for ORB-SLAM3 geometry helpers.
++    for (auto &kp : keypoints)
++    {
++        if (kp.octave < 0)
++            kp.octave = 0;
++        if (kp.octave >= nlevels_)
++            kp.octave = nlevels_ - 1;
++    }
++
++    if (_descriptors.needed())
++        descriptors.copyTo(_descriptors);
++    return static_cast<int>(keypoints.size());
++}
++
++} // namespace ORB_SLAM3
+diff --git a/src/SIFTmatcher.cc b/src/SIFTmatcher.cc
+new file mode 100644
+index 0000000..a24f22a
+--- /dev/null
++++ b/src/SIFTmatcher.cc
+@@ -0,0 +1,116 @@
++/**
++* Float SIFT descriptor helpers for ORB-SLAM3.
++*/
++#include "SIFTmatcher.h"
++
++#include <algorithm>
++#include <cmath>
++#include <limits>
++
++namespace ORB_SLAM3
++{
++
++float SIFTmatcher::DescriptorScore(const cv::Mat &a, const cv::Mat &b)
++{
++    CV_Assert(a.type() == CV_32F && b.type() == CV_32F);
++    CV_Assert(a.cols == 128 && b.cols == 128);
++    const float *pa = a.ptr<float>(0);
++    const float *pb = b.ptr<float>(0);
++    float score = 0.0f;
++    for (int i = 0; i < 128; ++i)
++        score += pa[i] * pb[i];
++    return score;
++}
++
++std::vector<std::pair<int, int>>
++SIFTmatcher::MatchBruteForce(const cv::Mat &descriptors1,
++                             const cv::Mat &descriptors2, float nnratio,
++                             bool mutual)
++{
++    CV_Assert(descriptors1.type() == CV_32F && descriptors2.type() == CV_32F);
++    const int n1 = descriptors1.rows;
++    const int n2 = descriptors2.rows;
++    std::vector<int> matches12(static_cast<std::size_t>(n1), -1);
++    std::vector<float> ambiguity12(static_cast<std::size_t>(n1), 1.0f);
++
++    for (int i = 0; i < n1; ++i)
++    {
++        float best = -1.0f;
++        float second = -1.0f;
++        int best_j = -1;
++        const float *row = descriptors1.ptr<float>(i);
++        for (int j = 0; j < n2; ++j)
++        {
++            const float *other = descriptors2.ptr<float>(j);
++            float score = 0.0f;
++            for (int d = 0; d < 128; ++d)
++                score += row[d] * other[d];
++            if (score > best)
++            {
++                second = best;
++                best = score;
++                best_j = j;
++            }
++            else if (score > second)
++            {
++                second = score;
++            }
++        }
++        const float amb = second / (best + 1.0e-6f);
++        if (best_j >= 0 && amb < nnratio)
++        {
++            matches12[static_cast<std::size_t>(i)] = best_j;
++            ambiguity12[static_cast<std::size_t>(i)] = amb;
++        }
++    }
++
++    if (!mutual)
++    {
++        std::vector<std::pair<int, int>> out;
++        for (int i = 0; i < n1; ++i)
++            if (matches12[static_cast<std::size_t>(i)] >= 0)
++                out.emplace_back(i, matches12[static_cast<std::size_t>(i)]);
++        return out;
++    }
++
++    std::vector<int> matches21(static_cast<std::size_t>(n2), -1);
++    for (int j = 0; j < n2; ++j)
++    {
++        float best = -1.0f;
++        float second = -1.0f;
++        int best_i = -1;
++        const float *row = descriptors2.ptr<float>(j);
++        for (int i = 0; i < n1; ++i)
++        {
++            const float *other = descriptors1.ptr<float>(i);
++            float score = 0.0f;
++            for (int d = 0; d < 128; ++d)
++                score += row[d] * other[d];
++            if (score > best)
++            {
++                second = best;
++                best = score;
++                best_i = i;
++            }
++            else if (score > second)
++            {
++                second = score;
++            }
++        }
++        if (best_i >= 0 && (second / (best + 1.0e-6f)) < nnratio)
++            matches21[static_cast<std::size_t>(j)] = best_i;
++    }
++
++    std::vector<std::pair<int, int>> out;
++    for (int i = 0; i < n1; ++i)
++    {
++        const int j = matches12[static_cast<std::size_t>(i)];
++        if (j < 0)
++            continue;
++        if (matches21[static_cast<std::size_t>(j)] == i)
++            out.emplace_back(i, j);
++    }
++    return out;
++}
++
++} // namespace ORB_SLAM3
+diff --git a/src/Tracking.cc b/src/Tracking.cc
+index 5191451..510d863 100644
+--- a/src/Tracking.cc
++++ b/src/Tracking.cc
+@@ -600,6 +600,34 @@ void Tracking::newParameterLoader(Settings *settings) {
+     if(mSensor==System::MONOCULAR || mSensor==System::IMU_MONOCULAR)
+         mpIniORBextractor = new ORBextractor(5*nFeatures,fScaleFactor,nLevels,fIniThFAST,fMinThFAST);
+ 
++#ifdef WITH_SIFT_EXTRACTOR
++    // Optional Feature.type: ORB (default) | SIFT — from yaml via Settings or FileStorage.
++    mbUseSIFT = false;
++    mSiftBackend = "opencl";
++    {
++        cv::FileStorage fsTmp(strSettingPath, cv::FileStorage::READ);
++        cv::FileNode nodeType = fsTmp["Feature.type"];
++        if(!nodeType.empty())
++        {
++            std::string featureType = (string)nodeType;
++            if(featureType == "SIFT" || featureType == "sift")
++                mbUseSIFT = true;
++        }
++        cv::FileNode nodeBackend = fsTmp["Feature.siftBackend"];
++        if(!nodeBackend.empty())
++            mSiftBackend = (string)nodeBackend;
++    }
++    if(mbUseSIFT)
++    {
++        mpSIFTextractorLeft = new SIFTextractor(nFeatures, fScaleFactor, nLevels, mSiftBackend);
++        if(mSensor==System::STEREO || mSensor==System::IMU_STEREO)
++            mpSIFTextractorRight = new SIFTextractor(nFeatures, fScaleFactor, nLevels, mSiftBackend);
++        if(mSensor==System::MONOCULAR || mSensor==System::IMU_MONOCULAR)
++            mpIniSIFTextractor = new SIFTextractor(5*nFeatures, fScaleFactor, nLevels, mSiftBackend);
++        cout << "Feature.type: SIFT (backend=" << mSiftBackend << ")" << endl;
++    }
++#endif
++
+     //IMU parameters
+     Sophus::SE3f Tbc = settings->Tbc();
+     mInsertKFsLost = settings->insertKFsWhenLost();
+@@ -1583,19 +1611,38 @@ Sophus::SE3f Tracking::GrabImageMonocular(const cv::Mat &im, const double &times
+ 
+     if (mSensor == System::MONOCULAR)
+     {
++#ifdef WITH_SIFT_EXTRACTOR
++        SIFTextractor* sift = mbUseSIFT
++            ? ((mState==NOT_INITIALIZED || mState==NO_IMAGES_YET ||(lastID - initID) < mMaxFrames)
++                   ? mpIniSIFTextractor : mpSIFTextractorLeft)
++            : nullptr;
++        if(mState==NOT_INITIALIZED || mState==NO_IMAGES_YET ||(lastID - initID) < mMaxFrames)
++            mCurrentFrame = Frame(mImGray,timestamp,mpIniORBextractor,mpORBVocabulary,mpCamera,mDistCoef,mbf,mThDepth,static_cast<Frame*>(NULL),IMU::Calib(),sift);
++        else
++            mCurrentFrame = Frame(mImGray,timestamp,mpORBextractorLeft,mpORBVocabulary,mpCamera,mDistCoef,mbf,mThDepth,static_cast<Frame*>(NULL),IMU::Calib(),sift);
++#else
+         if(mState==NOT_INITIALIZED || mState==NO_IMAGES_YET ||(lastID - initID) < mMaxFrames)
+             mCurrentFrame = Frame(mImGray,timestamp,mpIniORBextractor,mpORBVocabulary,mpCamera,mDistCoef,mbf,mThDepth);
+         else
+             mCurrentFrame = Frame(mImGray,timestamp,mpORBextractorLeft,mpORBVocabulary,mpCamera,mDistCoef,mbf,mThDepth);
++#endif
+     }
+     else if(mSensor == System::IMU_MONOCULAR)
+     {
++#ifdef WITH_SIFT_EXTRACTOR
++        SIFTextractor* sift = mbUseSIFT
++            ? ((mState==NOT_INITIALIZED || mState==NO_IMAGES_YET) ? mpIniSIFTextractor : mpSIFTextractorLeft)
++            : nullptr;
++        if(mState==NOT_INITIALIZED || mState==NO_IMAGES_YET)
++            mCurrentFrame = Frame(mImGray,timestamp,mpIniORBextractor,mpORBVocabulary,mpCamera,mDistCoef,mbf,mThDepth,&mLastFrame,*mpImuCalib,sift);
++        else
++            mCurrentFrame = Frame(mImGray,timestamp,mpORBextractorLeft,mpORBVocabulary,mpCamera,mDistCoef,mbf,mThDepth,&mLastFrame,*mpImuCalib,sift);
++#else
+         if(mState==NOT_INITIALIZED || mState==NO_IMAGES_YET)
+-        {
+             mCurrentFrame = Frame(mImGray,timestamp,mpIniORBextractor,mpORBVocabulary,mpCamera,mDistCoef,mbf,mThDepth,&mLastFrame,*mpImuCalib);
+-        }
+         else
+             mCurrentFrame = Frame(mImGray,timestamp,mpORBextractorLeft,mpORBVocabulary,mpCamera,mDistCoef,mbf,mThDepth,&mLastFrame,*mpImuCalib);
++#endif
+     }
+ 
+     if (mState==NO_IMAGES_YET)

@@ -11,6 +11,7 @@
 #include "camera/perspective.h"
 #include "camera/fisheye.h"
 #include "data/bow_database.h"
+#include "data/descriptor_codec.h"
 #include "data/imu.h"
 #include "data/odom.h"
 #include "data/landmark.h"
@@ -573,9 +574,12 @@ void univloc_tracking_module::update_frm_and_keyfrm_using_relocalization(
         p_frame->outlier_flags_.at(landmark_msg.mn_observed_in_other_keyframe_index) = false;
       }
     } else {
-      cv::Mat descriptor(
-        1, landmark_msg.mv_descriptors[0].m_descriptor.size(), CV_8UC1,
-        landmark_msg.mv_descriptors[0].m_descriptor.data());
+      cv::Mat descriptor = data::landmark_descriptor_from_msg(landmark_msg);
+      if (descriptor.empty()) {
+        spdlog::warn(
+          "relocalization landmark {} missing descriptor on wire; skipping", landmark_msg.mn_id);
+        continue;
+      }
       Eigen::Vector3d pos_w(
         (double)landmark_msg.mv_position[0], (double)landmark_msg.mv_position[1],
         (double)landmark_msg.mv_position[2]);

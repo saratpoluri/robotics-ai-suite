@@ -11,6 +11,9 @@ uint32 mn_num_keypoints
 #KeyPoints, depths, stereo coordinate and descriptors (all associated by an index)
 CvKeypoint[] mv_keypoints
 Descriptor[] mv_descriptors
+# 0 = ORB (mv_descriptors), 1 = SIFT (mv_sift_descriptors). Tracker/server must agree.
+uint8 feature_type
+SiftDescriptor[] mv_sift_descriptors
 #Pose in the world
 float32[16] mv_pose
 #Scale

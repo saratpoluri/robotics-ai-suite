@@ -31,6 +31,9 @@ float32[] mv_normal_vector
 #Best descriptor to fast matching
      # uint8[32] mDescriptor
 Descriptor[] mv_descriptors
+# 0 = ORB, 1 = SIFT — parallel to Keyframe.feature_type
+uint8 feature_type
+SiftDescriptor[] mv_sift_descriptors
 
 #Reference KeyFrame
      #uint32 mpPredKFId

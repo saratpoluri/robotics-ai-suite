@@ -91,6 +91,16 @@ std::vector<cv::KeyPoint> convert_json_to_undistorted(
 nlohmann::json convert_descriptors_to_json(const cv::Mat & descriptors)
 {
   std::vector<nlohmann::json> json_descriptors(descriptors.rows);
+#ifdef USE_SIFT_FEATURES
+  for (int idx = 0; idx < descriptors.rows; ++idx) {
+    const float * p = descriptors.ptr<float>(idx);
+    std::vector<nlohmann::json> numbered_desc(128);
+    for (unsigned int j = 0; j < 128; ++j) {
+      numbered_desc.at(j) = p[j];
+    }
+    json_descriptors.at(static_cast<size_t>(idx)) = numbered_desc;
+  }
+#else
   for (int idx = 0; idx < descriptors.rows; ++idx) {
     const cv::Mat & desc = descriptors.row(idx);
     const auto * p = desc.ptr<uint32_t>();
@@ -100,12 +110,25 @@ nlohmann::json convert_descriptors_to_json(const cv::Mat & descriptors)
     }
     json_descriptors.at(idx) = numbered_desc;
   }
+#endif
 
   return json_descriptors;
 }
 
 cv::Mat convert_json_to_descriptors(const nlohmann::json & json_descriptors)
 {
+#ifdef USE_SIFT_FEATURES
+  // SIFT map JSON: each descriptor is an array of 128 floats.
+  cv::Mat descriptors(static_cast<int>(json_descriptors.size()), 128, CV_32F);
+  for (unsigned int idx = 0; idx < json_descriptors.size(); ++idx) {
+    const auto & json_descriptor = json_descriptors.at(idx);
+    float * p = descriptors.ptr<float>(static_cast<int>(idx));
+    for (unsigned int i = 0; i < 128; ++i) {
+      p[i] = json_descriptor.at(i).get<float>();
+    }
+  }
+  return descriptors;
+#else
   cv::Mat descriptors(json_descriptors.size(), 32, CV_8U);
   for (unsigned int idx = 0; idx < json_descriptors.size(); ++idx) {
     const auto & json_descriptor = json_descriptors.at(idx);
@@ -116,6 +139,7 @@ cv::Mat convert_json_to_descriptors(const nlohmann::json & json_descriptors)
   }
 
   return descriptors;
+#endif
 }
 
 void assign_keypoints_to_grid(

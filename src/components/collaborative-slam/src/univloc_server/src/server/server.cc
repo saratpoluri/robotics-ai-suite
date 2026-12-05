@@ -9,6 +9,7 @@
 #include <time.h>
 #include "timing.h"
 #include "file_io.h"
+#include "data/descriptor_codec.h"
 // #include <boost/make_shared.hpp>
 #include "rclcpp/serialization.hpp"
 #include "rclcpp/serialized_message.hpp"
@@ -1798,15 +1799,20 @@ void Server::convert_mappoints_to_msg(
     // cause a mistake, so we send this msg anyway
     // if (p_cur_mappoint->get_identifier_last_observation_id() != cur_frame_id) {
     cv::Mat descriptor = p_cur_mappoint->get_descriptor();
-    const size_t descriptors_cols = descriptor.cols;
-    mappoint_msg.mv_descriptors.resize(1);
-
-    if (descriptors_cols != mappoint_msg.mv_descriptors[0].m_descriptor.size()) {
+    openvslam::data::fill_landmark_descriptor_msg(mappoint_msg, descriptor);
+#ifdef USE_SIFT_FEATURES
+    if (mappoint_msg.mv_sift_descriptors.empty()) {
       spdlog::warn(
-        "descriptor of landmark {} has wrong size {}", p_cur_mappoint->id_, descriptors_cols);
+        "descriptor of landmark {} has wrong type/size for SIFT", p_cur_mappoint->id_);
       continue;
     }
-    memcpy(mappoint_msg.mv_descriptors[0].m_descriptor.data(), descriptor.ptr(0), descriptors_cols);
+#else
+    if (mappoint_msg.mv_descriptors.empty()) {
+      spdlog::warn(
+        "descriptor of landmark {} has wrong size {}", p_cur_mappoint->id_, descriptor.cols);
+      continue;
+    }
+#endif
     mappoint_msg.mf_max_distance = p_cur_mappoint->get_max_valid_distance();
     mappoint_msg.mf_min_distance = p_cur_mappoint->get_min_valid_distance();
     Eigen::Vector3d mean_norm = p_cur_mappoint->get_obs_mean_normal();

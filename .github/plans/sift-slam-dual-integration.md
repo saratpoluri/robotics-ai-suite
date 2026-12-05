@@ -8,23 +8,24 @@ Harden Intel sift-extractor as a shared GPU primitive, integrate it into the ORB
 
 ## Status (2026-04-05)
 
-Scaffold for Phases 0–4 is in tree. This workstation had **no OpenCL headers**, so full compile/link/smoke of GPU sift-extractor + EuRoC/Collab bring-up was not run here. Phase 5 (Arc tuning) remains blocked on target HW by design.
+Phases 0–4 **CPU-only / no-ICD** work is in tree. This workstation had **no OpenCL headers**, so GPU sift-extractor link + EuRoC/Collab bring-up still need an OpenCL ICD host. Phase 5 (Arc tuning) remains blocked on target HW by design.
 
-| Area | Delivered | Still open (pre-HW functionality) |
-| --- | --- | --- |
-| `sift-extractor` (edge-ai-libraries) | octave/layer, mask filter, `match.hpp`, OpenCL `debian/`, host_match test | Build/install where OpenCL ICD exists |
-| ORB-SLAM3 sample | `intel-sift/` extractor+matcher, apply script, `WITH_SIFT_EXTRACTOR`, license notes | Tracking/Frame/BoW wiring, provisional SIFTvoc, EuRoC smoke |
-| Collaborative SLAM | `USE_SIFT_EXTRACTOR`, `sift_orb_compat`, L2 distance remap, `SiftDescriptor.msg` | Vocab file, wire serialization, `-sift` deb variant, launch example |
-| Docs | Dual-integration plan + [smoke checklist](sift-slam-integration-smoke.md) | Fill checklist checkboxes after first OpenCL build |
+| Area | Delivered (no OpenCL/Arc) | Still needs OpenCL ICD | Needs Arc (Phase 5) |
+| --- | --- | --- | --- |
+| `sift-extractor` | API/packaging/host_match sources | Build/install + ICD smoke | Perf bake |
+| ORB-SLAM3 sample | Wiring patch, matcher host test, FSIFT, vocab train script, yaml notes | `-DWITH_SIFT_EXTRACTOR=ON` link + EuRoC smoke | Timing / vocab retune |
+| Collaborative SLAM | `USE_SIFT_EXTRACTOR`, msgs, KF+LM SIFT wire, `-sift` packaging stubs, YAML notes | Colcon build + tracker/server bring-up | Threshold/vocab campaign |
+| Docs | Plan + [smoke checklist](sift-slam-integration-smoke.md) | Check remaining OpenCL boxes | Perf report (not this plan) |
 
 ## Todos
 
 - [x] **phase0-baseline** — ORB_SLAM3 sources available; license postures documented in sample + Collab READMEs
 - [x] **phase1-sift-api** — sift-extractor: octave/layer, mask filter, `match.hpp`, OpenCL `debian/`, host_match test, SLAM consumer notes
-- [x] **phase2-orbslam3** — `intel-sift/` SIFTextractor+SIFTmatcher + apply script + `WITH_SIFT_EXTRACTOR` CMake (Tracking/BoW/EuRoC smoke still open — needs libsift + fuller wiring)
-- [x] **phase3-collab-slam** — `USE_SIFT_EXTRACTOR` + `sift_orb_compat`, L2 distance remap, `SiftDescriptor.msg` (vocab artifact / full msg wire / `-sift` deb variant still open)
+- [x] **phase2-orbslam3** — `intel-sift/` + apply/`0006` wiring + FSIFT + host matcher test + provisional vocab train script (EuRoC GPU smoke needs ICD)
+- [x] **phase3-collab-slam** — `USE_SIFT_EXTRACTOR` + wire encode/decode + `-sift` PROVIDES/links (full colcon needs libsift)
 - [x] **phase4-docs-integration** — Docs + [sift-slam-integration-smoke.md](sift-slam-integration-smoke.md)
-- [ ] **pre-hw-opencl-bringup** — On a machine with OpenCL: install libsift-extractor-dev; finish ORB-SLAM3 Tracking/BoW + Collab vocab/wire/`-sift`; run smoke checklist
+- [x] **pre-hw-cpu-only** — All remaining work that needs neither OpenCL ICD nor Arc
+- [ ] **pre-hw-opencl-bringup** — On a machine with OpenCL ICD: install libsift-extractor-dev; link ORB-SLAM3 + Collab `-sift`; run remaining smoke boxes
 - [ ] **phase5-target-hw-tuning** — On target HW: Arc timing, threshold/vocab retune, optional affine σ / specular masks / SYCL path; ORB vs SIFT coverage/merge/reloc/Hz campaign
 
 ## Goal

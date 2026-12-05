@@ -448,9 +448,9 @@ configure_ros_debian_package_with_metadata(
   PACKAGE_NAME "ros-${ROS_DISTRO}-univloc-tracker"
   DESCRIPTION "Tracker node for Intel Collaborative SLAM"
   CONTACT "ECI Maintainer <eci-maintainer@intel.com>"
-  PROVIDES "ros-${ROS_DISTRO}-univloc-tracker-sse, ros-${ROS_DISTRO}-univloc-tracker-avx2, ros-${ROS_DISTRO}-univloc-tracker-lze, ros-${ROS_DISTRO}-univloc-tracker-smoke-test, ros-${ROS_DISTRO}-univloc-tracker-testsuite"
-  CONFLICTS "ros-${ROS_DISTRO}-univloc-tracker-sse, ros-${ROS_DISTRO}-univloc-tracker-avx2, ros-${ROS_DISTRO}-univloc-tracker-lze, ros-${ROS_DISTRO}-univloc-tracker-smoke-test, ros-${ROS_DISTRO}-univloc-tracker-testsuite"
-  REPLACES "ros-${ROS_DISTRO}-univloc-tracker-sse, ros-${ROS_DISTRO}-univloc-tracker-avx2, ros-${ROS_DISTRO}-univloc-tracker-lze, ros-${ROS_DISTRO}-univloc-tracker-smoke-test, ros-${ROS_DISTRO}-univloc-tracker-testsuite"
+  PROVIDES "ros-${ROS_DISTRO}-univloc-tracker-sse, ros-${ROS_DISTRO}-univloc-tracker-avx2, ros-${ROS_DISTRO}-univloc-tracker-lze, ros-${ROS_DISTRO}-univloc-tracker-sift, ros-${ROS_DISTRO}-univloc-tracker-smoke-test, ros-${ROS_DISTRO}-univloc-tracker-testsuite"
+  CONFLICTS "ros-${ROS_DISTRO}-univloc-tracker-sse, ros-${ROS_DISTRO}-univloc-tracker-avx2, ros-${ROS_DISTRO}-univloc-tracker-lze, ros-${ROS_DISTRO}-univloc-tracker-sift, ros-${ROS_DISTRO}-univloc-tracker-smoke-test, ros-${ROS_DISTRO}-univloc-tracker-testsuite"
+  REPLACES "ros-${ROS_DISTRO}-univloc-tracker-sse, ros-${ROS_DISTRO}-univloc-tracker-avx2, ros-${ROS_DISTRO}-univloc-tracker-lze, ros-${ROS_DISTRO}-univloc-tracker-sift, ros-${ROS_DISTRO}-univloc-tracker-smoke-test, ros-${ROS_DISTRO}-univloc-tracker-testsuite"
   BUILD_DEPENDS
     "build-essential"
     "ninja-build"

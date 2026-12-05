@@ -218,9 +218,9 @@ configure_ros_debian_package_with_metadata(
   PACKAGE_NAME "ros-${ROS_DISTRO}-univloc-slam"
   DESCRIPTION "Core SLAM library for Intel Collaborative SLAM"
   CONTACT "ECI Maintainer <eci-maintainer@intel.com>"
-  PROVIDES "ros-${ROS_DISTRO}-univloc-slam-sse, ros-${ROS_DISTRO}-univloc-slam-avx2, ros-${ROS_DISTRO}-univloc-slam-lze, ros-${ROS_DISTRO}-univloc-slam-dev"
-  CONFLICTS "ros-${ROS_DISTRO}-univloc-slam-sse, ros-${ROS_DISTRO}-univloc-slam-avx2, ros-${ROS_DISTRO}-univloc-slam-lze, ros-${ROS_DISTRO}-univloc-slam-dev"
-  REPLACES "ros-${ROS_DISTRO}-univloc-slam-sse, ros-${ROS_DISTRO}-univloc-slam-avx2, ros-${ROS_DISTRO}-univloc-slam-lze, ros-${ROS_DISTRO}-univloc-slam-dev"
+  PROVIDES "ros-${ROS_DISTRO}-univloc-slam-sse, ros-${ROS_DISTRO}-univloc-slam-avx2, ros-${ROS_DISTRO}-univloc-slam-lze, ros-${ROS_DISTRO}-univloc-slam-sift, ros-${ROS_DISTRO}-univloc-slam-dev"
+  CONFLICTS "ros-${ROS_DISTRO}-univloc-slam-sse, ros-${ROS_DISTRO}-univloc-slam-avx2, ros-${ROS_DISTRO}-univloc-slam-lze, ros-${ROS_DISTRO}-univloc-slam-sift, ros-${ROS_DISTRO}-univloc-slam-dev"
+  REPLACES "ros-${ROS_DISTRO}-univloc-slam-sse, ros-${ROS_DISTRO}-univloc-slam-avx2, ros-${ROS_DISTRO}-univloc-slam-lze, ros-${ROS_DISTRO}-univloc-slam-sift, ros-${ROS_DISTRO}-univloc-slam-dev"
   BUILD_DEPENDS
     "build-essential"
     "ninja-build"

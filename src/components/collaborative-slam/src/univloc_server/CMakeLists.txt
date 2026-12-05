@@ -269,9 +269,9 @@ configure_ros_debian_package_with_metadata(
   PACKAGE_NAME "ros-${ROS_DISTRO}-univloc-server"
   DESCRIPTION "Server node for Intel Collaborative SLAM"
   CONTACT "ECI Maintainer <eci-maintainer@intel.com>"
-  PROVIDES "ros-${ROS_DISTRO}-univloc-server-sse, ros-${ROS_DISTRO}-univloc-server-avx2, ros-${ROS_DISTRO}-univloc-server-lze, ros-${ROS_DISTRO}-univloc-server-testsuite"
-  CONFLICTS "ros-${ROS_DISTRO}-univloc-server-sse, ros-${ROS_DISTRO}-univloc-server-avx2, ros-${ROS_DISTRO}-univloc-server-lze, ros-${ROS_DISTRO}-univloc-server-testsuite"
-  REPLACES "ros-${ROS_DISTRO}-univloc-server-sse, ros-${ROS_DISTRO}-univloc-server-avx2, ros-${ROS_DISTRO}-univloc-server-lze, ros-${ROS_DISTRO}-univloc-server-testsuite"
+  PROVIDES "ros-${ROS_DISTRO}-univloc-server-sse, ros-${ROS_DISTRO}-univloc-server-avx2, ros-${ROS_DISTRO}-univloc-server-lze, ros-${ROS_DISTRO}-univloc-server-sift, ros-${ROS_DISTRO}-univloc-server-testsuite"
+  CONFLICTS "ros-${ROS_DISTRO}-univloc-server-sse, ros-${ROS_DISTRO}-univloc-server-avx2, ros-${ROS_DISTRO}-univloc-server-lze, ros-${ROS_DISTRO}-univloc-server-sift, ros-${ROS_DISTRO}-univloc-server-testsuite"
+  REPLACES "ros-${ROS_DISTRO}-univloc-server-sse, ros-${ROS_DISTRO}-univloc-server-avx2, ros-${ROS_DISTRO}-univloc-server-lze, ros-${ROS_DISTRO}-univloc-server-sift, ros-${ROS_DISTRO}-univloc-server-testsuite"
   BUILD_DEPENDS
     "build-essential"
     "ninja-build"

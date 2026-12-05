@@ -7,6 +7,7 @@
 #include "camera/fisheye.h"
 #include "timing.h"
 #include "data/imu.h"
+#include "data/descriptor_codec.h"
 
 #include <opencv2/core/eigen.hpp>
 
@@ -275,9 +276,11 @@ void Client::update_local_map_from_server(univloc_msgs::MapConstPtr map_msg_ptr)
         continue;
       }
 
-      cv::Mat descriptor(
-        1, landmark_msg.mv_descriptors[0].m_descriptor.size(), CV_8UC1,
-        landmark_msg.mv_descriptors[0].m_descriptor.data());
+      cv::Mat descriptor = openvslam::data::landmark_descriptor_from_msg(landmark_msg);
+      if (descriptor.empty()) {
+        spdlog::warn("landmark {} missing descriptor on wire; skipping", landmark_msg.mn_id);
+        continue;
+      }
 
       Eigen::Vector3d pos_w(
         (double)landmark_msg.mv_position[0], (double)landmark_msg.mv_position[1],
@@ -470,9 +473,12 @@ void Client::update_server_landmarks(univloc_msgs::MapConstPtr map_msg_ptr)
 
       // TODO: update descriptor, may no need
     } else {
-      cv::Mat descriptor(
-        1, landmark_msg.mv_descriptors[0].m_descriptor.size(), CV_8UC1,
-        landmark_msg.mv_descriptors[0].m_descriptor.data());
+      cv::Mat descriptor = openvslam::data::landmark_descriptor_from_msg(landmark_msg);
+      if (descriptor.empty()) {
+        spdlog::warn(
+          "server landmark {} missing descriptor on wire; skipping", landmark_msg.mn_id);
+        continue;
+      }
 
       Eigen::Vector3d pos_w(
         (double)landmark_msg.mv_position[0], (double)landmark_msg.mv_position[1],
@@ -743,6 +749,9 @@ void Client::convert_landmarks_to_msg(
       landmark_msg.mv_observations_n.push_back(mit->second);
     }
 
+    openvslam::data::fill_landmark_descriptor_msg(
+      landmark_msg, p_cur_landmark->get_descriptor());
+
     msg_out.landmarks.emplace_back(std::move(landmark_msg));
   }
 
@@ -841,9 +850,27 @@ void Client::convert_keyframes_to_msg(
     int descriptors_num = cur_keyframe->descriptors_.rows;
     int descriptors_cols = cur_keyframe->descriptors_.cols;
 
+#ifdef USE_SIFT_FEATURES
+    keyframe_msg.feature_type = 1;  // SIFT
+    for (int idx = 0; idx < descriptors_num; ++idx) {
+      if (descriptors_cols != 128 || cur_keyframe->descriptors_.type() != CV_32F) {
+        spdlog::warn(
+          "SIFT descriptor {} of keyframe {} has wrong type/size {}x{}", idx, cur_keyframe->id_,
+          descriptors_cols, cur_keyframe->descriptors_.type());
+        continue;
+      }
+      univloc_msgs::SiftDescriptor MsgDesc;
+      const float * src = cur_keyframe->descriptors_.ptr<float>(idx);
+      for (int d = 0; d < 128; ++d) {
+        MsgDesc.m_descriptor[static_cast<size_t>(d)] = src[d];
+      }
+      keyframe_msg.mv_sift_descriptors.push_back(MsgDesc);
+    }
+#else
+    keyframe_msg.feature_type = 0;  // ORB
     for (int idx = 0; idx < descriptors_num; ++idx) {
       univloc_msgs::Descriptor MsgDesc;
-      if (descriptors_cols != MsgDesc.m_descriptor.size()) {
+      if (descriptors_cols != static_cast<int>(MsgDesc.m_descriptor.size())) {
         spdlog::warn(
           "descriptor {} of keyframe {} has wrong size {}", idx, cur_keyframe->id_,
           descriptors_cols);
@@ -852,6 +879,7 @@ void Client::convert_keyframes_to_msg(
       memcpy(MsgDesc.m_descriptor.data(), cur_keyframe->descriptors_.ptr(idx), descriptors_cols);
       keyframe_msg.mv_descriptors.push_back(MsgDesc);
     }
+#endif
 
     keyframe_msg.mn_scale_levels = static_cast<int8_t>(cur_keyframe->num_scale_levels_);
     keyframe_msg.mf_scale_factor = cur_keyframe->scale_factor_;
