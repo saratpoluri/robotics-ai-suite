@@ -6,25 +6,41 @@ Harden Intel sift-extractor as a shared GPU primitive, integrate it into the ORB
 
 **This machine is not the target optimization platform.** Phases 0–4 deliver **functionality and integration** (build, wire-up, correctness, packaging, docs). **Performance tuning, Arc real-time budgets, and SKU-specific optimization happen in Phase 5 after the code moves to target HW.**
 
-## Status (2026-04-05)
+## Status (2026-12-05)
 
-Phases 0–4 **CPU-only / no-ICD** work is in tree. This workstation had **no OpenCL headers**, so GPU sift-extractor link + EuRoC/Collab bring-up still need an OpenCL ICD host. Phase 5 (Arc tuning) remains blocked on target HW by design.
+**Phases 0–4 CPU-only / no-ICD work is complete and committed** on `feat/full-sift-slam` (`32cfccf` scaffold, `dd3cb25` CPU-only finish). This workstation has **no OpenCL ICD/headers**, so GPU sift-extractor install, ORB-SLAM3/Collab link, and EuRoC/runtime smoke are still open. Phase 5 stays blocked on Arc / product SKU.
 
-| Area | Delivered (no OpenCL/Arc) | Still needs OpenCL ICD | Needs Arc (Phase 5) |
+| Area | Done without OpenCL/Arc | Needs OpenCL ICD | Needs Arc (Phase 5) |
 | --- | --- | --- | --- |
-| `sift-extractor` | API/packaging/host_match sources | Build/install + ICD smoke | Perf bake |
-| ORB-SLAM3 sample | Wiring patch, matcher host test, FSIFT, vocab train script, yaml notes | `-DWITH_SIFT_EXTRACTOR=ON` link + EuRoC smoke | Timing / vocab retune |
-| Collaborative SLAM | `USE_SIFT_EXTRACTOR`, msgs, KF+LM SIFT wire, `-sift` packaging stubs, YAML notes | Colcon build + tracker/server bring-up | Threshold/vocab campaign |
-| Docs | Plan + [smoke checklist](sift-slam-integration-smoke.md) | Check remaining OpenCL boxes | Perf report (not this plan) |
+| `sift-extractor` (edge-ai-libraries) | API gaps, `match.hpp`, OpenCL `debian/`, host_match sources | Configure/build/install + ICD smoke | Perf bake |
+| ORB-SLAM3 sample | `intel-sift/` + `0006` wiring patch, apply script, FSIFT, `train_sift_vocab.py`, host matcher test (passes), EuRoC yaml notes, GPL callout | `-DWITH_SIFT_EXTRACTOR=ON` link + EuRoC mono smoke | Timing / vocab / threshold retune |
+| Collaborative SLAM | `USE_SIFT_EXTRACTOR`, `sift_orb_compat`, L2 remap, msgs, KF+LM wire + `feature_type` checks, JSON map I/O, `-sift` PROVIDES/links, tracker.yaml notes | `colcon` `-DUSE_SIFT_EXTRACTOR=ON` + tracker/server bring-up | Threshold/vocab campaign |
+| Docs | This plan + [smoke checklist](sift-slam-integration-smoke.md) + consumer READMEs | Tick remaining ICD boxes on checklist | Perf report (out of early scope) |
+
+### Key artifacts (robotics-ai-suite)
+
+| Path | Role |
+| --- | --- |
+| [intel-sift/](../../src/pipelines/orb-slam3-sample/intel-sift/) | SIFTextractor/matcher, FSIFT, vocab train script, host test, apply script |
+| [intel-sift/patches/0006-intel-sift-frontend-wiring.patch](../../src/pipelines/orb-slam3-sample/intel-sift/patches/0006-intel-sift-frontend-wiring.patch) | Frame/Tracking/ORBmatcher + `WITH_SIFT_EXTRACTOR` (do **not** commit dirty upstream submodule) |
+| [descriptor_codec.h](../../src/components/collaborative-slam/src/univloc_slam/data/descriptor_codec.h) | ORB/SIFT landmark/keyframe wire helpers |
+| [SiftDescriptor.msg](../../src/components/collaborative-slam/src/univloc_msgs/msg/SiftDescriptor.msg) + `feature_type` on Keyframe/Landmark | Wire format |
+| `univloc-*-sift` PROVIDES + `*-univloc-slam-sift.links` | Packaging stubs (humble/jazzy/lyrical) |
+| [sift-slam-integration-smoke.md](sift-slam-integration-smoke.md) | Checkbox smoke list |
+
+### What’s left (ordered)
+
+1. **OpenCL ICD host** — build/install `libsift-extractor-dev`; run remaining boxes in the smoke checklist.
+2. **Target Arc / SKU (Phase 5)** — timing, NNDR/inlier/vocab retune, ORB vs SIFT campaign.
 
 ## Todos
 
 - [x] **phase0-baseline** — ORB_SLAM3 sources available; license postures documented in sample + Collab READMEs
 - [x] **phase1-sift-api** — sift-extractor: octave/layer, mask filter, `match.hpp`, OpenCL `debian/`, host_match test, SLAM consumer notes
 - [x] **phase2-orbslam3** — `intel-sift/` + apply/`0006` wiring + FSIFT + host matcher test + provisional vocab train script (EuRoC GPU smoke needs ICD)
-- [x] **phase3-collab-slam** — `USE_SIFT_EXTRACTOR` + wire encode/decode + `-sift` PROVIDES/links (full colcon needs libsift)
+- [x] **phase3-collab-slam** — `USE_SIFT_EXTRACTOR` + KF/LM wire encode/decode + `-sift` PROVIDES/links (full colcon needs libsift)
 - [x] **phase4-docs-integration** — Docs + [sift-slam-integration-smoke.md](sift-slam-integration-smoke.md)
-- [x] **pre-hw-cpu-only** — All remaining work that needs neither OpenCL ICD nor Arc
+- [x] **pre-hw-cpu-only** — All remaining work that needs neither OpenCL ICD nor Arc (`dd3cb25`)
 - [ ] **pre-hw-opencl-bringup** — On a machine with OpenCL ICD: install libsift-extractor-dev; link ORB-SLAM3 + Collab `-sift`; run remaining smoke boxes
 - [ ] **phase5-target-hw-tuning** — On target HW: Arc timing, threshold/vocab retune, optional affine σ / specular masks / SYCL path; ORB vs SIFT coverage/merge/reloc/Hz campaign
 
@@ -61,88 +77,71 @@ flowchart LR
 - **Success metrics (Phases 0–4):** builds green; SIFT path selectable; extract→match→track→(reloc/merge hooks) execute without crash; tracker/server agree on feature type; docs and license callouts correct.
 - **Success metrics (Phase 5, target HW):** EuRoC/TUM (and optionally C3VD) coverage, merge/reloc counts, tracking Hz vs ORB baseline on Arc.
 
-## Phase 0 — Prerequisites and inventory
+## Phase 0 — Prerequisites and inventory — **done**
 
-- Init ORB-SLAM3 submodule: `src/pipelines/orb-slam3-sample/ORB_SLAM3` (currently empty; gitlink in [.gitmodules](../../.gitmodules)).
-- Confirm legal posture in docs: ORB-SLAM3 path = GPL/sample; Collab-SLAM+SIFT = Apache product path; SIFT patent expired; CudaSift MIT lineage already noted in sift-extractor `third_party_programs.txt`.
-- Baseline: build ORB-SLAM3 sample as today; build Collab-SLAM CPU and (if available) `-lze`; build sift-extractor OpenCL (compile/link check is enough; no perf gate).
+- Init ORB-SLAM3 submodule: `src/pipelines/orb-slam3-sample/ORB_SLAM3` (gitlink in [.gitmodules](../../.gitmodules)).
+- Legal posture documented: ORB-SLAM3 path = GPL/sample; Collab-SLAM+SIFT = Apache product path; SIFT patent expired; CudaSift MIT lineage noted in sift-extractor `third_party_programs.txt`.
+- Local ORB_SLAM3 edits are applied via `intel-sift` patches/scripts; do not bump the upstream submodule pointer for SIFT work.
 
-## Phase 1 — Harden sift-extractor for SLAM consumers
+## Phase 1 — Harden sift-extractor for SLAM consumers — **sources done; ICD build pending**
 
 Repo: `edge-ai-libraries/libraries/sift-extractor`
 
 Make the library a dependable shared dependency before either SLAM lands. **API completeness and packaging only—no SKU tuning.**
 
-1. **API gaps to close**
-   - Expose `octave`/`layer` on `SiftFeature` (or documented mapping from `scale`).
-   - Optional mask / ROI on extract (or documented post-filter helper).
-   - Backend-agnostic C++ `match(query, train, ratio)` + mutual/bidirectional helper (OpenCL `OpenCLMatcher` + host fallback; SYCL when ready).
-   - Mutex/docs for thread use; clear “one Extractor per resolution” contract.
-2. **Packaging**
-   - OpenCL-only consumer package path that does **not** force `-fsycl` / `icpx` on linkers.
-   - Debian packaging + APT metadata patterned after `orb-extractor` / `liborb-lze` so Collab-SLAM and the sample can `Build-Depends` it.
-   - Keep OpenCV adapter optional (`SIFT_BUILD_OPENCV_ADAPTER=ON`) for ORB-SLAM3 glue.
+1. **API gaps** — `octave`/`layer`, mask/ROI helper, backend-agnostic match + mutual helper, thread/resolution contract docs.
+2. **Packaging** — OpenCL-only consumer path (no `icpx`); Debian patterned after `orb-extractor` / `liborb-lze`; optional OpenCV adapter.
 3. **Do not** put ORB-SLAM3 or univloc types inside this library.
 
-## Phase 2 — ORB-SLAM3 sample: SIFT front-end (paper path)
+**Gate for consumers:** install `libsift-extractor-dev` on an OpenCL ICD machine before ORB/Collab SIFT link smoke.
+
+## Phase 2 — ORB-SLAM3 sample: SIFT front-end (paper path) — **wiring done; link/EuRoC pending**
 
 Repo: [src/pipelines/orb-slam3-sample](../../src/pipelines/orb-slam3-sample)
 
-Work as **new patches** on the submodule (continue existing `patches/0001`–`0005` series), not a fork outside the sample. **Prove the SIFT code path works; do not chase real-time or paper numbers on this machine.**
+Work as **patches** on the submodule (series `patches/0001`–`0005` plus `intel-sift/patches/0006`), not a fork of upstream. **Prove the SIFT code path works; do not chase real-time or paper numbers here.**
 
-1. **Feature frontend**
-   - Add `SIFTextractor` (or abstract `FeatureExtractor`) calling `sift_extractor::Extractor` + OpenCV adapters.
-   - Wire construction in `Tracking` / settings; yaml `Feature.type: ORB|SIFT` and backend (`opencl`/`auto`).
-   - Map SIFT scale → ORB-SLAM3 octave / `mvScaleFactors` / sigma tables.
-2. **Matching**
-   - Extend `ORBmatcher` paths for float128 L2 + ratio test when SIFT is on; keep Hamming ORB path.
-   - Use library BF for dense pair matching (init, place-recognition verify); keep projection-guided search on CPU candidate sets.
-3. **Vocabulary / place recognition**
-   - Add DBoW2 `FSIFT` (float descriptor) + provisional `SIFTvoc` artifact under `/opt/intel/orb-slam3/` (good enough to exercise retrieval; retune on target HW).
-   - Place recognition: DBoW2 retrieve candidates → bidirectional BF on 3D-associated keypoints → Sim3 RANSAC (query + 2 covisibles); drop final 3-KF verify only if maps are tiny (configurable).
-4. **Init / reloc**
-   - Monocular init: BF within disparity window; optional ellipse-area gate as config.
-   - Reloc: BF 2D–3D + PnP as in paper; thresholds exposed as yaml (defaults functional, not tuned).
-5. **Build / package**
-   - CMake `WITH_SIFT_EXTRACTOR`; debian Depends on sift-extractor OpenCL package.
-   - Document GPL + commercial-contact notice next to SIFT instructions in [README](../../src/pipelines/orb-slam3-sample/README.md) and user-guide ORB_VSLAM page.
-6. **Validate (functional)** — EuRoC mono smoke: SIFT mode starts, tracks some frames, does not crash; reloc/merge hooks reachable. No Hz or ATE gate here.
+| Item | State |
+| --- | --- |
+| `SIFTextractor` / `SIFTmatcher` + OpenCV adapter glue | Done (`intel-sift/`) |
+| `Feature.type: ORB\|SIFT`, mono Tracking/Frame wiring, float `DescriptorDistance` | Done (`0006` patch) |
+| FSIFT + provisional vocab train (CPU OpenCV) | Done (`FSIFT.*`, `train_sift_vocab.py`) — binary DBoW2 packaging still TBD at ICD bring-up |
+| Host matcher unit test | Done (passes without ICD) |
+| Place-recog BF expand / init-reloc yaml gates | Scaffolded; full EuRoC exercise needs ICD |
+| `-DWITH_SIFT_EXTRACTOR=ON` link + EuRoC mono smoke | **Open (ICD)** |
+| GPL + commercial-contact notice | Done (sample README) |
 
-## Phase 3 — Collaborative SLAM: SIFT variant (product path)
+Apply: `cd src/pipelines/orb-slam3-sample && ./intel-sift/apply_sift_frontend.sh`
+
+## Phase 3 — Collaborative SLAM: SIFT variant (product path) — **integration done; colcon pending**
 
 Repo: [src/components/collaborative-slam](../../src/components/collaborative-slam)
 
-Mirror `USE_GPU_LEVEL_ZERO` / `liborb-lze` patterns from [cmake/univloc_setup.cmake](../../src/components/collaborative-slam/cmake/univloc_setup.cmake) and package CMakeLists. **Integration correctness first.**
+Mirror `USE_GPU_LEVEL_ZERO` / `liborb-lze` patterns. **Integration correctness first.**
 
-1. **CMake**
-   - `option(USE_SIFT_EXTRACTOR OFF)`; reject combo with `USE_GPU_LEVEL_ZERO`.
-   - `find_package(sift_extractor)` in `univloc_slam` / `univloc_tracker` / `univloc_server` like `orblze`.
-2. **Extractor abstraction**
-   - Introduce a thin `feature_extractor` interface used by [feature_extraction_module](../../src/components/collaborative-slam/src/univloc_tracker/src/tracker/feature_extraction_module.cc) and [frame.cc](../../src/components/collaborative-slam/src/univloc_slam/data/frame.cc).
-   - Backends: CPU ORB (default), `liborb-lze`, SIFT. Stop overloading the `orb_extractor` name for SIFT.
-3. **Descriptor / matching / BoW**
-   - Distance policy: Hamming vs L2 behind one API; SIFT thresholds as named constants/yaml (functional defaults).
-   - SIFT DBoW2 vocabulary + config default (e.g. `sift_vocab.dbow2`)—provisional until Phase 5.
-   - Loop / reloc / merge modules keep BoW retrieval; verification uses BF+NNDR where Hamming `bow_tree` was used for SIFT builds.
-4. **ROS messages (wire format)**
-   - Today [Descriptor.msg](../../src/components/collaborative-slam/src/univloc_msgs/msg/Descriptor.msg) is `uint8[32]`.
-   - Add `SiftDescriptor.msg` (`float32[128]`) and a `feature_type` on Keyframe/Landmark (or parallel fields). ORB deployments keep using `Descriptor[]` only.
-   - Tracker and server **must** be the same `-sift` build; validate at connect time.
-5. **Packaging**
-   - `-sift` PROVIDES/CONFLICTS/REPLACES + `.links` for humble/jazzy/lyrical (same pattern as `-lze`), Depends on sift-extractor.
-   - Avoid the workshop trap where generic CPU packages “provide” the accelerator name without the real backend.
-6. **Docs / workshop**
-   - README install flag, troubleshooting, and a SIFT tracker/server launch example; workshop optional follow-on.
-7. **Validate (functional)** — tracker+server `-sift` bring-up; features flow; BoW load; no cross-ORB/SIFT wire mismatch.
+| Item | State |
+| --- | --- |
+| `USE_SIFT_EXTRACTOR` (mutex with Level Zero) + `sift_orb_compat` | Done |
+| L2 distance remap in matchers | Done |
+| `SiftDescriptor.msg` + `feature_type` on Keyframe/Landmark | Done |
+| Tracker encode + server decode (keyframes); landmark encode/decode both ways | Done (`descriptor_codec.h`, Client/server/tracking paths) |
+| Connect-time feature_type mismatch errors | Done |
+| JSON map I/O for float128 descriptors | Done |
+| `-sift` PROVIDES/CONFLICTS/REPLACES + slam `.links` | Done (humble/jazzy/lyrical) |
+| Vocab path notes in `tracker.yaml` / README | Done (artifact trained offline; load at ICD bring-up) |
+| `colcon` build + tracker/server `-sift` runtime smoke | **Open (ICD)** |
+| Full reloc/merge BF verification parity with paper | Partial — finish during ICD bring-up / Phase 5 |
 
-## Phase 4 — Docs and integration checklist (suite)
+Launch remains the same as ORB; front-end is compile-time only (`-DUSE_SIFT_EXTRACTOR=ON`).
 
-- User-guide: architecture note that SIFT front-end lives in libraries; ORB-SLAM3 sample vs Collab-SLAM product paths and **license callout**.
-- Integration smoke checklist (build flags, packages, launch args, expected log lines)—not a performance report.
-- Optional: stub hooks or scripts for later benchmarks (reuse Collab-SLAM [benchmark](../../src/components/collaborative-slam/benchmark) layout) **without** running a target-HW campaign here.
-- No unverified endoscopy accuracy claims; cite paper as motivation only.
+## Phase 4 — Docs and integration checklist (suite) — **done**
 
-## Phase 5 — Target-HW tuning and optional hardening
+- Consumer READMEs: license callouts; Collab SIFT build flag; intel-sift README.
+- Integration smoke checklist: [sift-slam-integration-smoke.md](sift-slam-integration-smoke.md) (CPU boxes checked; ICD boxes open).
+- No unverified endoscopy accuracy claims; paper cited as motivation only.
+- User-guide Sphinx page for SIFT architecture is optional follow-on if maintainers want it under `/development-stack/`.
+
+## Phase 5 — Target-HW tuning and optional hardening — **not started**
 
 **Run after moving the code to the target platform (Intel Arc / product SKU).**
 
@@ -156,13 +155,13 @@ Mirror `USE_GPU_LEVEL_ZERO` / `liborb-lze` patterns from [cmake/univloc_setup.cm
 
 ## Workstream order and ownership
 
-| Order | Workstream | Repo | Focus |
-| --- | --- | --- | --- |
-| 1 | sift-extractor SLAM-ready API + OpenCL deb | edge-ai-libraries | Integration |
-| 2 | ORB-SLAM3 SIFT patches + provisional vocab + smoke | robotics-ai-suite | Integration |
-| 3 | Collab-SLAM `-sift` variant + msgs | robotics-ai-suite | Integration |
-| 4 | Docs, license messaging, smoke checklist | robotics-ai-suite (+ library README) | Integration |
-| 5 | Perf/vocab/threshold tuning + optional algo knobs | both, on target HW | Optimization |
+| Order | Workstream | Repo | Focus | Status |
+| --- | --- | --- | --- | --- |
+| 1 | sift-extractor SLAM-ready API + OpenCL deb | edge-ai-libraries | Integration | Sources done; ICD build open |
+| 2 | ORB-SLAM3 SIFT patches + provisional vocab + smoke | robotics-ai-suite | Integration | Wiring/host done; link/EuRoC open |
+| 3 | Collab-SLAM `-sift` variant + msgs | robotics-ai-suite | Integration | Wire/packaging done; colcon open |
+| 4 | Docs, license messaging, smoke checklist | robotics-ai-suite (+ library README) | Integration | Done |
+| 5 | Perf/vocab/threshold tuning + optional algo knobs | both, on target HW | Optimization | Not started |
 
 ## Explicit non-goals (Phases 0–4)
 
@@ -172,12 +171,13 @@ Mirror `USE_GPU_LEVEL_ZERO` / `liborb-lze` patterns from [cmake/univloc_setup.cm
 - Putting full SLAM inside edge-ai-libraries.
 - **Performance optimization or claiming real-time on non-target HW.**
 - Final vocabulary / threshold bake for product SKUs (Phase 5).
+- Committing a dirty `ORB_SLAM3` submodule pointer against upstream UZ-SLAMLab (use `intel-sift` patches instead).
 
 ## Risk register
 
 - **Descriptor/BoW blast radius** in Collab-SLAM (matchers, map I/O, msgs)—largest engineering cost; mitigate with compile-time variant and parallel SIFT message fields.
 - **Provisional vocabulary** may make early place recognition look weak—expected until Phase 5; do not block integration on merge rates.
-- **sift-extractor maturity** (static libs, thread model, no octave)—Phase 1 is a hard gate for integration, not for perf.
+- **sift-extractor maturity** (static libs, thread model)—Phase 1 ICD install is the hard gate for link smoke, not for perf.
 - **License confusion**—every ORB-SLAM3 SIFT doc must state GPL/commercial fee; Collab path is the shippable one.
 - **False perf conclusions on this machine**—do not use early-phase timings to pick OpenCL vs SYCL or to gate merges.
 
@@ -186,3 +186,4 @@ Mirror `USE_GPU_LEVEL_ZERO` / `liborb-lze` patterns from [cmake/univloc_setup.cm
 - Motivation paper: [CudaSIFT-SLAM (arXiv:2405.16932)](https://arxiv.org/abs/2405.16932)
 - Primitive: `edge-ai-libraries/libraries/sift-extractor`
 - ORB GPU packaging pattern: `edge-ai-libraries/libraries/robotics-ai-libraries/orb-extractor`
+- Smoke checklist: [sift-slam-integration-smoke.md](sift-slam-integration-smoke.md)
