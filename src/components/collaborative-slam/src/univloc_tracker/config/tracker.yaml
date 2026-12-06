@@ -60,9 +60,11 @@ univloc_tracker:
   # Reset the system if consecutively lost for a specified number of frames; set 0 to never reset
   num_lost_frames_to_reset: 0
 
-  # Vocabulary file, either filename under the config folder or an absolute path
-  # For USE_SIFT_EXTRACTOR builds, point this at a SIFT DBoW2 vocab (e.g. sift_vocab.dbow2)
-  # produced offline; provisional leaf centers from train_sift_vocab.py are for experiments only.
+  # Vocabulary file, either filename under the config folder or an absolute path.
+  # Default ORB builds: orb_vocab.dbow2 (FORB binary).
+  # USE_SIFT_EXTRACTOR builds: must use an FSIFT float .dbow2 (NOT orb_vocab.dbow2).
+  # Train with tools/create_sift_dbow2_vocab/; see config/tracker_sift.yaml for an arc example.
+  # Python train_sift_vocab.py leaf-center text is not loadable by Collab loadFromBinaryFile.
   vocabulary: 'orb_vocab.dbow2'
 
   # Feature front-end is compile-time (ORB default, -lze, or -DUSE_SIFT_EXTRACTOR).

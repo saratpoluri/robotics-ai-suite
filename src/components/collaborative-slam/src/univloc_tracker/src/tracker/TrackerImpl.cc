@@ -57,8 +57,12 @@ TrackerImpl::TrackerImpl(std::shared_ptr<Config> cfg, std::shared_ptr<rclcpp::No
   // show configuration
   std::cout << *cfg_ << std::endl;
 
-  // load ORB vocabulary
+  // load BoW vocabulary (FORB for ORB builds; FSIFT float for USE_SIFT_FEATURES)
+#ifdef USE_SIFT_FEATURES
+  spdlog::info("loading SIFT (FSIFT) vocabulary: {}", cfg_->vocabulary_path_);
+#else
   spdlog::info("loading ORB vocabulary: {}", cfg_->vocabulary_path_);
+#endif
 #ifdef USE_DBOW2
   bow_vocab_ = new data::bow_vocabulary();
   try {

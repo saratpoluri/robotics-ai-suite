@@ -32,8 +32,12 @@ ServerSystem::ServerSystem(const std::shared_ptr<config> & cfg, rclcpp::Node * n
     exit(EXIT_FAILURE);
   }
 
-  // load ORB vocabulary
+  // load BoW vocabulary (FORB for ORB builds; FSIFT float for USE_SIFT_FEATURES)
+#ifdef USE_SIFT_FEATURES
+  spdlog::info("loading SIFT (FSIFT) vocabulary: {}", cfg_->vocabulary_path_);
+#else
   spdlog::info("loading ORB vocabulary: {}", cfg_->vocabulary_path_);
+#endif
 #ifdef USE_DBOW2
   bow_vocab_ = new data::bow_vocabulary();
   try {

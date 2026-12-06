@@ -22,7 +22,9 @@ params = {
     'correct_loop': ['true', 'whether to correct loop or not'],
     'vocabulary': [
         'orb_vocab.dbow2',
-        'vocabulary file, either filename under the config folder or an absolute path',
+        'BoW vocabulary file (config-relative or absolute). ORB default: orb_vocab.dbow2. '
+        'USE_SIFT_EXTRACTOR builds need an FSIFT float .dbow2 '
+        '(e.g. /home/labrat/work/vocab/sift_vocab.dbow2 from tools/create_sift_dbow2_vocab).',
     ],
     'camera_fusion_stamp_diff_threshold': [
         '0.05',

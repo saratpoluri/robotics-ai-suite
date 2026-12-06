@@ -411,7 +411,7 @@ Notes:
 - Descriptors are `CV_32F` 128-D; matcher distance is remapped for existing thresholds (functional defaults).
 - `univloc_msgs/msg/SiftDescriptor.msg` + `feature_type` on Keyframe/Landmark carry float descriptors; ORB `Descriptor.msg` remains for default builds.
 - Tracker and server must be the same `-sift` / `USE_SIFT_EXTRACTOR` build (connect-time checks on `feature_type`).
-- Point `Tracker.vocab` / vocab path at a SIFT DBoW2 file (train a provisional one with OpenCV CPU via orb-slam3-sample `intel-sift/scripts/train_sift_vocab.py`). Quality retune is Phase 5 on Arc.
+- Point tracker/server `vocabulary` at a **float SIFT** DBoW2 `.dbow2` (FSIFT). Train with `tools/create_sift_dbow2_vocab/` against installed DBoW2 + OpenCV (arc example: `/home/labrat/work/vocab/sift_vocab.dbow2`; see `config/tracker_sift.yaml`). The Python `train_sift_vocab.py` leaf-center text dump is **not** loadable by Collab. Quality retune is Phase 5.
 - Launch the same as ORB; the feature front-end is compile-time only (no extra launch flag).
 
 ### Operating Mode Workflows

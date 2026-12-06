@@ -80,7 +80,7 @@ colcon build --base-paths ~/work/robotics-ai-suite/src/components/collaborative-
    - ~~sift-extractor OpenCL CMake + ctest on arc~~ **Done.**
    - ~~Collab `colcon` `-DUSE_SIFT_EXTRACTOR=ON` on arc~~ **Done** (`~/work/collab_ws`; server start + tracker camera wait).
    - Optional: `sudo apt install debhelper` then `dpkg-buildpackage -us -uc -b` in sift-extractor.
-   - Remaining Collab: provisional SIFT vocab path; camera/bag runtime; land uncommitted CMake/`univloc_msgs.h` fixes; prefer system apt deps over sysroot when sudo available.
+   - Remaining Collab: provisional SIFT vocab train+load smoke on arc (in-tree FSIFT + `tools/create_sift_dbow2_vocab/` ready; needs SSH); camera/bag runtime; prefer system apt deps over sysroot when sudo available.
    - Sustained SIFT track (ORB path) remains Phase 5-ish unless a quick wiring bug is found.
 2. **Target Arc / SKU (Phase 5)** — timing, NNDR/inlier/vocab retune, ORB vs SIFT campaign on this same `arc` host.
 
@@ -99,7 +99,7 @@ colcon build --base-paths ~/work/robotics-ai-suite/src/components/collaborative-
 - [x] **phase3-collab-slam** — `USE_SIFT_EXTRACTOR` + KF/LM wire encode/decode + `-sift` PROVIDES/links (full colcon needs libsift + ROS)
 - [x] **phase4-docs-integration** — Docs + [sift-slam-integration-smoke.md](sift-slam-integration-smoke.md)
 - [x] **pre-hw-cpu-only** — All remaining work that needs neither OpenCL ICD nor Arc (`dd3cb25`)
-- [ ] **pre-hw-opencl-bringup** — Near-done: sift-extractor OpenCL **done on `arc`**; ORB TUM init **done on intel-fst**; Collab SIFT `colcon` **done on arc**; remaining: optional deb, SIFT vocab/camera runtime, land Collab CMake header fixes, optional EuRoC stage
+- [ ] **pre-hw-opencl-bringup** — Near-done: sift-extractor OpenCL **done on `arc`**; ORB TUM init **done on intel-fst**; Collab SIFT `colcon` **done on arc**; remaining: provisional FSIFT vocab train+load on arc (tooling in-tree), optional deb, camera/bag runtime, optional EuRoC stage
 - [ ] **phase5-target-hw-tuning** — On target HW (`arc`): Arc timing, threshold/vocab retune, optional affine σ / specular masks / SYCL path; ORB vs SIFT coverage/merge/reloc/Hz campaign
 
 ## Goal
@@ -189,10 +189,12 @@ Mirror `USE_GPU_LEVEL_ZERO` / `liborb-lze` patterns. **Integration correctness f
 | JSON map I/O for float128 descriptors | Done |
 | `-sift` PROVIDES/CONFLICTS/REPLACES + slam `.links` | Done |
 | Vocab path notes in `tracker.yaml` / README | Done |
+| FSIFT `bow_vocabulary` + `tools/create_sift_dbow2_vocab/` + `tracker_sift.yaml` | **In-tree** (float `.dbow2`; not FORB/`orb_vocab.dbow2`; not Python leaf text) |
+| Provisional SIFT vocab on arc + load smoke | **Pending SSH** — train to `~/work/vocab/sift_vocab.dbow2`, rebuild Collab, `arc_train_and_smoke.sh` |
 | Sources on `arc` | Synced under `~/work/robotics-ai-suite/src/components/collaborative-slam` |
 | `colcon` build (`-DUSE_SIFT_EXTRACTOR=ON`) | **Done on arc** — `~/work/collab_ws`; ROS Jazzy + sysroot deps + `~/work/install/{sift-extractor,dbow2}` |
 | `USE_SIFT_FEATURES` / `sift_orb_compat` / OpenCL SIFT in binaries | **Confirmed** (compile defs + `nm` on tracker; static `libsift_extractor.a`) |
-| Tracker/server process smoke | **Partial** — server starts (default ORB vocab path); tracker reaches “Waiting for camera info” with `AMENT_PREFIX_PATH` including sysroot `image_transport`. No camera/bag yet. |
+| Tracker/server process smoke | **Partial** — server starts (default ORB vocab path); tracker reaches “Waiting for camera info” with `AMENT_PREFIX_PATH` including sysroot `image_transport`. No camera/bag yet. Re-smoke after FSIFT vocab. |
 | Full reloc/merge BF verification parity with paper | Partial — finish with SIFT vocab + dataset / Phase 5 |
 
 **Arc build notes (no passwordless sudo):** `ros-jazzy-dbow2` missing from apt → build DBoW2 to `~/work/install/dbow2`; `ros-jazzy-{cv-bridge,image-transport,libg2o}` + OpenCV/Boost/nlohmann/suitesparse/OpenGL extracted into `~/work/sysroot`. Small in-tree fixes used for the build (not yet committed): plain `target_link_libraries` + `CMP0079` for SIFT in `feature/CMakeLists.txt`; `ament_export_dependencies(sift_extractor)`; `SiftDescriptor` typedef in `include/univloc_msgs.h`.
