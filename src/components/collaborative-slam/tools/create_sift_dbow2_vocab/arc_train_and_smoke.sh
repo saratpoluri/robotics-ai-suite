@@ -19,6 +19,8 @@ DBOW2_PREFIX="${DBOW2_PREFIX:-${HOME}/work/install/dbow2}"
 SYSROOT="${SYSROOT:-${HOME}/work/sysroot}"
 SIFT_PREFIX="${SIFT_PREFIX:-${HOME}/work/install/sift-extractor}"
 TOOL_DIR="${COLLAB_SRC}/tools/create_sift_dbow2_vocab"
+# Export so the synthetic-image Python block sees overrides.
+export IMAGES_DIR VOCAB_OUT
 
 export PKG_CONFIG_PATH="${SYSROOT}/usr/lib/x86_64-linux-gnu/pkgconfig:${SYSROOT}/usr/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
 export LD_LIBRARY_PATH="${DBOW2_PREFIX}/lib:${SYSROOT}/usr/lib/x86_64-linux-gnu:${LD_LIBRARY_PATH:-}"

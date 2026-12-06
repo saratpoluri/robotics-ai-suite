@@ -42,7 +42,8 @@ ServerSystem::ServerSystem(const std::shared_ptr<config> & cfg, rclcpp::Node * n
   bow_vocab_ = new data::bow_vocabulary();
   try {
     bow_vocab_->loadFromBinaryFile(cfg_->vocabulary_path_);
-  } catch (const std::exception & e) {
+  } catch (const std::string & e) {
+    // DBoW2 TemplatedVocabulary throws std::string on load failure (match TrackerImpl).
     spdlog::critical("wrong path to vocabulary");
     delete bow_vocab_;
     bow_vocab_ = nullptr;
