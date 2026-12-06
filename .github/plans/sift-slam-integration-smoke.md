@@ -39,9 +39,9 @@ Run on any machine with build deps. **Do not** treat timings as product gates.
 - [x] Configure/build with `-DUSE_SIFT_EXTRACTOR=ON` (not `-DUSE_GPU_LEVEL_ZERO`) on arc `~/work/collab_ws` (ROS Jazzy; CMAKE_PREFIX_PATH includes `~/work/install/sift-extractor` + `~/work/install/dbow2` + sysroot)
 - [x] `univloc_slam` compiles `feature/sift/sift_orb_compat.*` and defines `USE_SIFT_FEATURES` (confirmed in build flags + `nm`)
 - [x] Tracker+server same SIFT build; OpenCL SIFT symbols present in `univloc_tracker_ros` / `univloc_server`; server process starts; tracker reaches camera_info wait (needs `AMENT_PREFIX_PATH` incl. sysroot for `image_transport`)
-- [ ] Load provisional SIFT vocab; reloc/merge hooks reachable
-  - In-tree: FSIFT `bow_vocabulary` for `USE_SIFT_FEATURES`; trainer `tools/create_sift_dbow2_vocab/` → `~/work/vocab/sift_vocab.dbow2`; `config/tracker_sift.yaml`
-  - **Blocked on arc SSH multiplex** for train + server load smoke (`arc_train_and_smoke.sh`)
+- [x] Load provisional SIFT vocab; reloc/merge hooks reachable (load smoke only)
+  - In-tree: FSIFT `bow_vocabulary` for `USE_SIFT_FEATURES`; trainer `tools/create_sift_dbow2_vocab/` → `~/work/vocab/sift_vocab.dbow2` (**149K**, k=10/L=3, 1000 words from TUM `fr1/xyz` RGB subset); `univloc_tracker/config/tracker_sift.yaml`
+  - **arc 2026-12-07:** rebuilt Collab with FSIFT BoW; `univloc_server` logged `loading SIFT (FSIFT) vocabulary: /home/labrat/work/vocab/sift_vocab.dbow2`, created Server node, no wrong-vocab / crash (timeout kill). Reloc/merge quality still Phase 5.
 
 ## Stop here until target HW
 

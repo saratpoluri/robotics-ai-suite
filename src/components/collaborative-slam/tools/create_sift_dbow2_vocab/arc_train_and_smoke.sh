@@ -67,14 +67,30 @@ ls -lh "${VOCAB_OUT}"
 echo "== rebuild Collab SIFT (FSIFT bow_vocabulary) =="
 # shellcheck disable=SC1091
 source /opt/ros/jazzy/setup.bash
+export CMAKE_PREFIX_PATH="${SIFT_PREFIX}:${DBOW2_PREFIX}:${SYSROOT}/usr:${SYSROOT}/opt/ros/jazzy:${CMAKE_PREFIX_PATH:-}"
+export LD_LIBRARY_PATH="${SIFT_PREFIX}/lib:${DBOW2_PREFIX}/lib:${SYSROOT}/usr/lib/x86_64-linux-gnu:${SYSROOT}/opt/ros/jazzy/lib/x86_64-linux-gnu:${LD_LIBRARY_PATH:-}"
 cd "${COLLAB_WS}"
+# Match the known-good arc colcon flags (sysroot OpenCV + USE_PREBUILT_DEPS).
 colcon build --base-paths "${COLLAB_SRC}/src" \
   --packages-select univloc_msgs univloc_slam univloc_tracker univloc_server \
-  --cmake-args -DUSE_SIFT_EXTRACTOR=ON -DUSE_GPU_LEVEL_ZERO=OFF -DBUILD_TESTING=OFF
+  --cmake-args \
+    -DUSE_SIFT_EXTRACTOR=ON \
+    -DUSE_GPU_LEVEL_ZERO=OFF \
+    -DUSE_PREBUILT_DEPS=ON \
+    -DBUILD_TESTING=OFF \
+    -DOpenCV_DIR="${SYSROOT}/usr/lib/x86_64-linux-gnu/cmake/opencv4" \
+    -DCMAKE_LIBRARY_PATH="${SYSROOT}/usr/lib;${SYSROOT}/usr/lib/x86_64-linux-gnu" \
+    -DCMAKE_INCLUDE_PATH="${SYSROOT}/usr/include" \
+    -DOPENGL_INCLUDE_DIR="${SYSROOT}/usr/include" \
+    -DOPENGL_opengl_LIBRARY="${SYSROOT}/usr/lib/x86_64-linux-gnu/libOpenGL.so" \
+    -DOPENGL_glx_LIBRARY="${SYSROOT}/usr/lib/x86_64-linux-gnu/libGLX.so" \
+    -DOPENGL_gl_LIBRARY="${SYSROOT}/usr/lib/x86_64-linux-gnu/libGL.so" \
+    "-DCMAKE_EXE_LINKER_FLAGS=-L${SYSROOT}/usr/lib -L${SYSROOT}/usr/lib/x86_64-linux-gnu -Wl,-rpath-link,${SYSROOT}/usr/lib:${SYSROOT}/usr/lib/x86_64-linux-gnu -Wl,--allow-shlib-undefined -larmadillo -lminizip -lpq -lmysqlclient -lpcre2-16 -lodbc"
 
 # shellcheck disable=SC1091
 source "${COLLAB_WS}/install/setup.bash"
 export AMENT_PREFIX_PATH="${SYSROOT}/usr:${AMENT_PREFIX_PATH:-}"
+export LD_LIBRARY_PATH="${SIFT_PREFIX}/lib:${DBOW2_PREFIX}/lib:${SYSROOT}/usr/lib/x86_64-linux-gnu:${SYSROOT}/usr/lib:${SYSROOT}/opt/ros/jazzy/lib/x86_64-linux-gnu:${COLLAB_WS}/install/univloc_slam/lib:${LD_LIBRARY_PATH:-}"
 
 echo "== smoke: server load vocab (timeout 20s) =="
 set +e

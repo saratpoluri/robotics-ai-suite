@@ -175,7 +175,9 @@ int main(int argc, char ** argv)
   SiftVocab vocab(opt.k, opt.levels);
   vocab.create(training_features);
 
-  if (!vocab.saveToBinaryFile(opt.out_path)) {
+  // Some DBoW2 builds return bool; ROS/Debian libdbow2 returns void.
+  vocab.saveToBinaryFile(opt.out_path);
+  if (!fs::exists(opt.out_path) || fs::file_size(opt.out_path) == 0) {
     std::cerr << "failed to write " << opt.out_path << "\n";
     return 1;
   }
