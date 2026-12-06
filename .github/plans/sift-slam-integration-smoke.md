@@ -17,7 +17,7 @@ Run on any machine with build deps. **Do not** treat timings as product gates.
 - [x] Configure OpenCL-only: `-DSIFT_ENABLE_SYCL=OFF -DSIFT_ENABLE_OPENCL=ON -DSIFT_BUILD_OPENCV_ADAPTER=ON -DSIFT_BUILD_TESTS=ON` (intel-fst, 2026-12-06)
 - [x] `ctest -R sift_extractor.host_match` passes (and full OpenCL ctest 11/11)
 - [x] Headers install includes `match.hpp`; `SiftFeature` has `octave`/`layer`
-- [ ] `debian/` builds OpenCL-primary packages without `icpx` (CMake user-prefix install used; deb not yet built)
+- [ ] `debian/` builds OpenCL-primary packages without `icpx` — **blocked:** `dpkg-checkbuilddeps` wants `debhelper` (`sudo apt install debhelper` on intel-fst); CMake user-prefix install already OK
 
 ## ORB-SLAM3 sample (GPL path) — needs libsift + OpenCL ICD
 
@@ -26,15 +26,15 @@ Run on any machine with build deps. **Do not** treat timings as product gates.
 - [x] Library links `SIFTextractor` / `SIFTmatcher` (symbols present in `libORB_SLAM3.so`)
 - [x] README license callout present
 - [x] SIFT mode **starts** (`Feature.type: SIFT (backend=opencl)`); standalone OpenCL extract OK (1000 kps)
-- [ ] EuRoC mono **tracks** on real sequence (ethz download blocked by proxy; synthetic seq did not init / 0 KFs; SaveTrajectoryEuRoC segfaults after Shutdown on empty map — upstream-ish)
+- [x] Real mono **map/KF init** on TUM `freiburg1_xyz` (`~/work/datasets/tum/…`, via tum.de webshare; ethz EuRoC still 504). Headless `mono_tum` + `TUM1_SIFT.yaml`: “New Map created” with KFs/points (e.g. 260/284). **Sustained track not yet** — repeated “Fail to track local map” / resets (ORB baseline on same 200 frames: 1 map, 424 pts, OK). Phase 5 threshold/matcher retune. Skip SaveTrajectory on empty/unstable maps.
 
 ## Collaborative SLAM (Apache path) — needs libsift + OpenCL ICD
 
-- [ ] Configure with `-DUSE_SIFT_EXTRACTOR=ON` (not with `-DUSE_GPU_LEVEL_ZERO`) — blocked: no ROS/`colcon` on intel-fst/arc
+- [ ] Configure with `-DUSE_SIFT_EXTRACTOR=ON` (not with `-DUSE_GPU_LEVEL_ZERO`) — blocked: Ubuntu **26.04** on intel-fst/arc; no ROS/`colcon` in apt; no passwordless sudo. Sources **synced** to intel-fst.
 - [ ] `univloc_slam` compiles `feature/sift/sift_orb_compat.*` and defines `USE_SIFT_FEATURES`
 - [ ] Tracker+server same build variant; keyframe/landmark SIFT path exercised
 - [ ] Load provisional SIFT vocab; reloc/merge hooks reachable
 
 ## Stop here until target HW
 
-Phase 5 on Arc / product SKU: timing budgets, NNDR/inlier/vocab retune, ORB vs SIFT campaign.
+Phase 5 on Arc / product SKU: timing budgets, NNDR/inlier/vocab retune (needed for sustained SIFT track), ORB vs SIFT campaign.
