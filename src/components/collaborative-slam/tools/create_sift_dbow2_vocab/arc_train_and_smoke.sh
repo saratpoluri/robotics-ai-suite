@@ -51,8 +51,8 @@ print(f"wrote synthetic images under {out}")
 PY
 fi
 
-echo "== building create_sift_dbow2_vocab =="
-( cd "${TOOL_DIR}" && DBOW2_PREFIX="${DBOW2_PREFIX}" ./build.sh )
+echo "== compiling create_sift_dbow2_vocab =="
+( cd "${TOOL_DIR}" && DBOW2_PREFIX="${DBOW2_PREFIX}" ./compile.sh )
 
 echo "== training ${VOCAB_OUT} =="
 "${TOOL_DIR}/build/create_sift_dbow2_vocab" \

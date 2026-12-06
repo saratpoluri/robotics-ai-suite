@@ -8,7 +8,7 @@
  * builds after bow_vocabulary.h switches to FSIFT.
  *
  * Build (on arc, against user-prefix DBoW2):
- *   ./build.sh
+ *   ./compile.sh
  *
  * Usage:
  *   ./create_sift_dbow2_vocab --images /path/to/images --out ~/work/vocab/sift_vocab.dbow2 \

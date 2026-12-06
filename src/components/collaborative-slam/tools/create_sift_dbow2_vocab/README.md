@@ -17,7 +17,7 @@ tool writes a real `.dbow2`.
 export DBOW2_PREFIX="${HOME}/work/install/dbow2"
 # OpenCV via system or ~/work/sysroot pkg-config as needed
 cd /path/to/collaborative-slam/tools/create_sift_dbow2_vocab
-./build.sh
+./compile.sh
 ```
 
 ## Train

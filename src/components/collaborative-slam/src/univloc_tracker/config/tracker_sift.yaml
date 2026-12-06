@@ -3,7 +3,7 @@
 #
 # Example tracker config for USE_SIFT_EXTRACTOR builds.
 # Train vocab on arc:
-#   collaborative-slam/tools/create_sift_dbow2_vocab/build.sh
+#   collaborative-slam/tools/create_sift_dbow2_vocab/compile.sh
 #   ./build/create_sift_dbow2_vocab --images <imgs> --out ~/work/vocab/sift_vocab.dbow2
 # Override at launch if needed:
 #   ros2 run univloc_tracker univloc_tracker_ros --ros-args \
