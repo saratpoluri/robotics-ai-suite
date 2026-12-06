@@ -2,6 +2,9 @@
 
 Run on any machine with build deps. **Do not** treat timings as product gates.
 
+**Primary ICD / Collab host:** `arc` (`labrat@10.91.82.130`, Ubuntu 24.04, Intel Arc OpenCL).  
+**Prior ORB real-seq smoke:** `intel-fst` (kept; not re-run on arc).
+
 ## Done without OpenCL / Arc (this workstation)
 
 - [x] ORB-SLAM3 `Feature.type` + Tracking/Frame mono wiring + float `DescriptorDistance` (in-tree / `intel-sift/patches/0006-…`)
@@ -14,23 +17,26 @@ Run on any machine with build deps. **Do not** treat timings as product gates.
 
 ## sift-extractor (edge-ai-libraries) — needs OpenCL ICD
 
-- [x] Configure OpenCL-only: `-DSIFT_ENABLE_SYCL=OFF -DSIFT_ENABLE_OPENCL=ON -DSIFT_BUILD_OPENCV_ADAPTER=ON -DSIFT_BUILD_TESTS=ON` (intel-fst, 2026-12-06)
-- [x] `ctest -R sift_extractor.host_match` passes (and full OpenCL ctest 11/11)
-- [x] Headers install includes `match.hpp`; `SiftFeature` has `octave`/`layer`
-- [ ] `debian/` builds OpenCL-primary packages without `icpx` — **blocked:** `dpkg-checkbuilddeps` wants `debhelper` (`sudo apt install debhelper` on intel-fst); CMake user-prefix install already OK
+- [x] Configure OpenCL-only: `-DSIFT_ENABLE_SYCL=OFF -DSIFT_ENABLE_OPENCL=ON -DSIFT_BUILD_OPENCV_ADAPTER=ON -DSIFT_BUILD_TESTS=ON` (**arc**, 2026-12-06; also earlier on intel-fst)
+- [x] `ctest` **11/11** on arc (incl. `sift_extractor.host_match`); device `Intel(R) Arc(TM) Graphics`
+- [x] Headers install includes `match.hpp`; `SiftFeature` has `octave`/`layer` (`~/work/install/sift-extractor`)
+- [x] `extract_and_match` OpenCL smoke + `time_sift_extract` (~2.8 ms median synthetic 640×480 on arc)
+- [ ] `debian/` builds OpenCL-primary packages without `icpx` — **blocked:** needs `sudo apt install debhelper` on arc; CMake user-prefix already OK
 
-## ORB-SLAM3 sample (GPL path) — needs libsift + OpenCL ICD
+## ORB-SLAM3 sample (GPL path) — prior on intel-fst
 
 - [x] `ORB_SLAM3` sources present; `./intel-sift/apply_sift_frontend.sh`
-- [x] Configure with `-DWITH_SIFT_EXTRACTOR=ON` after libsift install (user prefix on intel-fst)
+- [x] Configure with `-DWITH_SIFT_EXTRACTOR=ON` after libsift install (user prefix on **intel-fst**)
 - [x] Library links `SIFTextractor` / `SIFTmatcher` (symbols present in `libORB_SLAM3.so`)
 - [x] README license callout present
-- [x] SIFT mode **starts** (`Feature.type: SIFT (backend=opencl)`); standalone OpenCL extract OK (1000 kps)
-- [x] Real mono **map/KF init** on TUM `freiburg1_xyz` (`~/work/datasets/tum/…`, via tum.de webshare; ethz EuRoC still 504). Headless `mono_tum` + `TUM1_SIFT.yaml`: “New Map created” with KFs/points (e.g. 260/284). **Sustained track not yet** — repeated “Fail to track local map” / resets (ORB baseline on same 200 frames: 1 map, 424 pts, OK). Phase 5 threshold/matcher retune. Skip SaveTrajectory on empty/unstable maps.
+- [x] SIFT mode **starts** (`Feature.type: SIFT (backend=opencl)`); standalone OpenCL extract OK
+- [x] Real mono **map/KF init** on TUM `freiburg1_xyz` (**intel-fst**). Headless `mono_tum` + `TUM1_SIFT.yaml`: “New Map created” with KFs/points. **Sustained track not yet** — Phase 5 threshold/matcher retune. Skip SaveTrajectory on empty/unstable maps.
+- [ ] Re-run ORB on arc — **skipped** (intel-fst covers; arc focused on Collab + libsift)
 
-## Collaborative SLAM (Apache path) — needs libsift + OpenCL ICD
+## Collaborative SLAM (Apache path) — needs libsift + ROS on arc
 
-- [ ] Configure with `-DUSE_SIFT_EXTRACTOR=ON` (not with `-DUSE_GPU_LEVEL_ZERO`) — blocked: Ubuntu **26.04** on intel-fst/arc; no ROS/`colcon` in apt; no passwordless sudo. Sources **synced** to intel-fst.
+- [x] Sources synced to arc `~/work/robotics-ai-suite/src/components/collaborative-slam`
+- [ ] Configure with `-DUSE_SIFT_EXTRACTOR=ON` (not with `-DUSE_GPU_LEVEL_ZERO`) — **blocked:** no `/opt/ros`, no `colcon`; no passwordless sudo. Ubuntu **24.04** → install **ROS Jazzy** (see plan sudo block).
 - [ ] `univloc_slam` compiles `feature/sift/sift_orb_compat.*` and defines `USE_SIFT_FEATURES`
 - [ ] Tracker+server same build variant; keyframe/landmark SIFT path exercised
 - [ ] Load provisional SIFT vocab; reloc/merge hooks reachable

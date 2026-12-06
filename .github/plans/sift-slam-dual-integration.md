@@ -6,30 +6,71 @@ Harden Intel sift-extractor as a shared GPU primitive, integrate it into the ORB
 
 **This machine is not the target optimization platform.** Phases 0–4 deliver **functionality and integration** (build, wire-up, correctness, packaging, docs). **Performance tuning, Arc real-time budgets, and SKU-specific optimization happen in Phase 5 after the code moves to target HW.**
 
-## Status (2026-12-06, later)
+## Status (2026-12-06, arc primary)
 
-**Phases 0–4 CPU-only work is committed** on `feat/full-sift-slam`. **OpenCL ICD bring-up advanced on lab host `intel-fst`** (`fst@10.91.82.86`, Panther Lake Arc B390, Intel OpenCL ICD). Host proxy: `proxy-dmz.intel.com:912` (use host/env proxy on lab machines; workstation Cursor sandbox proxy does not resolve Intel DMZ names). SSH multiplex masters (`intel-fst`, `arc`) verified alive.
+**Phases 0–4 CPU-only work is committed** on `feat/full-sift-slam`. **Primary OpenCL ICD + Collab host is now `arc`** (`labrat@10.91.82.130`, Ubuntu **24.04**, Intel Arc OpenCL ICD). Prior ORB-SLAM3 TUM SIFT map-init smoke remains on `intel-fst` (Ubuntu 26.04; no ROS). Host proxy: `proxy-dmz.intel.com:912` (use host/env proxy on lab machines; workstation Cursor sandbox proxy does not resolve Intel DMZ names). SSH multiplex: `~/SIFT/sift-ssh-control/control-all.sh` (`arc`, `intel-fst`).
 
-| Area | Done without OpenCL/Arc | OpenCL ICD (`intel-fst`) | Needs Arc (Phase 5) |
+| Area | Done without OpenCL/Arc | OpenCL ICD (`arc` primary) | Needs Phase 5 |
 | --- | --- | --- | --- |
-| `sift-extractor` (edge-ai-libraries) | API gaps, `match.hpp`, OpenCL `debian/`, host_match sources | **Done:** OpenCL-only CMake build + user-prefix install; ctest **11/11**; `extract_and_match opencl` OK. **Deb blocked:** `dpkg-buildpackage` needs `debhelper` (`sudo apt install debhelper` — no passwordless sudo). | Perf bake |
-| ORB-SLAM3 sample | `intel-sift/` + `0006` wiring, apply script, FSIFT, vocab train, host matcher, GPL callout | **Real-seq smoke done (TUM):** `-DWITH_SIFT_EXTRACTOR=ON`; `Feature.type: SIFT (backend=opencl)`; TUM `freiburg1_xyz` staged; headless `mono_tum` (viewer=false). **SIFT map init works** (repeated “New Map created” with ~100–300 pts / KFs). **Sustained track fails** (“Fail to track local map” → resets; 13 map creates over 798 frames). **ORB baseline** on same 200 frames: 1 map, 424 pts, clean track. ethz EuRoC still 504; HF mirrors are `.bag` / multi-GB zips. Skip empty-map SaveTrajectory in smoke. | NNDR/inlier/vocab retune for sustained track |
-| Collaborative SLAM | `USE_SIFT_EXTRACTOR`, wire/msgs/JSON/`-sift` packaging | **Sources synced** to `~/work/robotics-ai-suite/src/components/collaborative-slam`. **Still blocked:** host is **Ubuntu 26.04**; no `/opt/ros`, no `colcon`, empty apt ROS index; needs sudo ROS install or alternate host/container. | Threshold/vocab campaign |
-| Docs | Plan + [smoke checklist](sift-slam-integration-smoke.md) + consumer READMEs | Checklist updated for TUM SIFT init + Collab/ROS/deb blockers | Perf report (out of early scope) |
+| `sift-extractor` (edge-ai-libraries) | API gaps, `match.hpp`, OpenCL `debian/`, host_match sources | **Done on arc:** OpenCL-only CMake + user-prefix `~/work/install/sift-extractor` (deps via `~/work/sysroot` deb extract; no sudo). ctest **11/11**; device = Intel Arc Graphics; `extract_and_match` / `time_sift_extract` OK (~2.8 ms median synthetic). **Deb blocked:** needs `sudo apt install debhelper`. | Perf bake |
+| ORB-SLAM3 sample | `intel-sift/` + `0006` wiring, apply script, FSIFT, vocab train, host matcher, GPL callout | **Prior on intel-fst (keep):** `-DWITH_SIFT_EXTRACTOR=ON`; TUM `freiburg1_xyz` map/KF init OK; sustained track fails. **Not re-run on arc** (deps/Pangolin friction; intel-fst covers ORB smoke). | NNDR/inlier/vocab retune |
+| Collaborative SLAM | `USE_SIFT_EXTRACTOR`, wire/msgs/JSON/`-sift` packaging | **Sources synced** to arc `~/work/robotics-ai-suite/src/components/collaborative-slam`. **Blocked:** no `/opt/ros`, no `colcon`/pip; no passwordless sudo. Ubuntu **24.04** → install **ROS Jazzy** (see sudo block below), then `colcon` with `-DUSE_SIFT_EXTRACTOR=ON`. | Threshold/vocab campaign |
+| Docs | Plan + [smoke checklist](sift-slam-integration-smoke.md) + consumer READMEs | Checklist/plan retargeted to **arc** as ICD/Collab primary | Perf report (out of early scope) |
 
-### Lab bring-up notes (`intel-fst`)
+### Lab bring-up notes (`arc` primary)
 
-| Path on lab host | Role |
+| Path on `arc` | Role |
 | --- | --- |
 | `~/work/install/sift-extractor` | CMake install prefix (`PKG_CONFIG_PATH` / `CMAKE_PREFIX_PATH`) |
-| `~/work/install/Pangolin` | User-built Pangolin (no sudo) |
-| `~/work/sysroot` | Extracted debs (Eigen, Boost, OpenSSL headers, GL, …) |
-| `~/work/robotics-ai-suite/.../ORB_SLAM3` | Patched upstream tree + Release build with SIFT |
+| `~/work/sysroot` | Extracted debs (OpenCL headers, OpenCV 4.6, BLAS/LAPACK alternatives links, …) — no sudo |
 | `~/work/edge-ai-libraries/libraries/sift-extractor` | Synced OpenCL sources + `build-opencl` |
-| `~/work/datasets/tum/rgbd_dataset_freiburg1_xyz` | Real TUM mono sequence (from `webshare.cvg.cit.tum.de`, 428 MB) |
-| `~/work/robotics-ai-suite/src/components/collaborative-slam` | Synced Collab-SLAM sources (awaiting ROS) |
+| `~/work/robotics-ai-suite/src/components/collaborative-slam` | Synced Collab-SLAM sources (awaiting ROS Jazzy) |
+| `~/work/debs` | Cached `.deb` downloads for sysroot |
 
-SSH multiplex: `~/SIFT/sift-ssh-control/control-all.sh` (`intel-fst`, `arc`).
+### Prior notes (`intel-fst` — ORB smoke only)
+
+| Path on `intel-fst` | Role |
+| --- | --- |
+| `~/work/install/sift-extractor` | Earlier ICD CMake install |
+| `~/work/install/Pangolin` + `~/work/sysroot` | ORB-SLAM3 deps |
+| `~/work/robotics-ai-suite/.../ORB_SLAM3` | Patched upstream + SIFT Release build |
+| `~/work/datasets/tum/rgbd_dataset_freiburg1_xyz` | TUM mono sequence (tum.de webshare) |
+
+### User sudo commands on `arc` (required for Collab)
+
+Passwordless sudo is **not** available. Run in a TTY on `arc` (or `ssh` with password):
+
+```bash
+# 1) Build/dev packages (also unblocks optional sift .deb)
+sudo apt update
+sudo apt install -y \
+  build-essential cmake ninja-build pkg-config \
+  opencl-headers ocl-icd-opencl-dev \
+  libopencv-dev libeigen3-dev \
+  libboost-serialization-dev libssl-dev \
+  python3-pip python3-colcon-common-extensions \
+  debhelper
+
+# 2) ROS 2 Jazzy (Ubuntu 24.04) — then Collab colcon
+sudo apt install -y software-properties-common curl
+sudo curl -sSL https://raw.githubusercontent.com/ros/rosdistro/master/ros.key \
+  -o /usr/share/keyrings/ros-archive-keyring.gpg
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/ros-archive-keyring.gpg] http://packages.ros.org/ros2/ubuntu $(. /etc/os-release && echo $UBUNTU_CODENAME) main" | \
+  sudo tee /etc/apt/sources.list.d/ros2.list
+sudo apt update
+sudo apt install -y ros-jazzy-desktop   # or ros-jazzy-ros-base for smaller footprint
+
+# After ROS is installed:
+source /opt/ros/jazzy/setup.bash
+cd ~/work/robotics-ai-suite   # or a colcon ws that includes collaborative-slam
+# ensure CMAKE_PREFIX_PATH includes ~/work/install/sift-extractor
+export CMAKE_PREFIX_PATH="$HOME/work/install/sift-extractor:${CMAKE_PREFIX_PATH:-}"
+colcon build --base-paths src/components/collaborative-slam \
+  --packages-select univloc_slam univloc_tracker univloc_server univloc_msgs \
+  --cmake-args -DUSE_SIFT_EXTRACTOR=ON
+```
+
+If the ROS apt key URL is blocked by proxy, use the host `https_proxy=http://proxy-dmz.intel.com:912` for `curl`/`apt`.
 
 ### Key artifacts (robotics-ai-suite)
 
@@ -44,14 +85,14 @@ SSH multiplex: `~/SIFT/sift-ssh-control/control-all.sh` (`intel-fst`, `arc`).
 
 ### What’s left (ordered)
 
-1. **Finish OpenCL ICD bring-up**
-   - ~~Stage real mono sequence~~ **Done (TUM fr1/xyz).** Optional: stage EuRoC MH_01 (ethz 504; HF has 2.6 GB `.bag` or multi‑GB zips — needs offline stage or bag extract).
-   - **Sustained SIFT track** after map init (currently init OK, local-map track fails vs ORB) — treat as Phase 5 threshold/matcher work unless a quick wiring bug is found.
-   - Optional: `sudo apt install debhelper` then `dpkg-buildpackage -us -uc -b` in sift-extractor (CMake prefix already unblocks consumers).
-   - Collab: **sudo ROS install** (Ubuntu 26.04 may need source/container — humble/jazzy debs not in apt here) + `colcon` `-DUSE_SIFT_EXTRACTOR=ON`; tracker/server smoke.
-2. **Target Arc / SKU (Phase 5)** — timing, NNDR/inlier/vocab retune, ORB vs SIFT campaign (`arc` host also has OpenCL ICD).
+1. **Finish OpenCL ICD / Collab on `arc`**
+   - ~~sift-extractor OpenCL CMake + ctest on arc~~ **Done.**
+   - Optional: `sudo apt install debhelper` then `dpkg-buildpackage -us -uc -b` in sift-extractor.
+   - Collab: **user sudo ROS Jazzy + colcon tools** (commands above) → `colcon` `-DUSE_SIFT_EXTRACTOR=ON` → tracker/server smoke.
+   - Sustained SIFT track (ORB path) remains Phase 5-ish unless a quick wiring bug is found.
+2. **Target Arc / SKU (Phase 5)** — timing, NNDR/inlier/vocab retune, ORB vs SIFT campaign on this same `arc` host.
 
-### ICD bring-up fixes captured in-tree (this commit)
+### ICD bring-up fixes captured in-tree
 
 - FSIFT `toMat32F` uses `.copyTo` (was `->`).
 - `SIFTextractor` includes `opencv2/imgproc.hpp`.
@@ -66,8 +107,8 @@ SSH multiplex: `~/SIFT/sift-ssh-control/control-all.sh` (`intel-fst`, `arc`).
 - [x] **phase3-collab-slam** — `USE_SIFT_EXTRACTOR` + KF/LM wire encode/decode + `-sift` PROVIDES/links (full colcon needs libsift + ROS)
 - [x] **phase4-docs-integration** — Docs + [sift-slam-integration-smoke.md](sift-slam-integration-smoke.md)
 - [x] **pre-hw-cpu-only** — All remaining work that needs neither OpenCL ICD nor Arc (`dd3cb25`)
-- [ ] **pre-hw-opencl-bringup** — Partial on `intel-fst`: sift-extractor + ORB-SLAM3 SIFT link/start + **TUM real-seq map init (KFs)** done; remaining: sustained SIFT track (Phase 5-ish), Collab `colcon`/ROS, optional deb packages, optional EuRoC stage
-- [ ] **phase5-target-hw-tuning** — On target HW: Arc timing, threshold/vocab retune, optional affine σ / specular masks / SYCL path; ORB vs SIFT coverage/merge/reloc/Hz campaign
+- [ ] **pre-hw-opencl-bringup** — Partial: sift-extractor OpenCL **done on `arc`**; ORB TUM init **done on intel-fst**; remaining: Collab `colcon`/ROS Jazzy on arc (sudo), optional deb, optional EuRoC stage
+- [ ] **phase5-target-hw-tuning** — On target HW (`arc`): Arc timing, threshold/vocab retune, optional affine σ / specular masks / SYCL path; ORB vs SIFT coverage/merge/reloc/Hz campaign
 
 ## Goal
 
@@ -108,7 +149,7 @@ flowchart LR
 - Legal posture documented: ORB-SLAM3 path = GPL/sample; Collab-SLAM+SIFT = Apache product path; SIFT patent expired; CudaSift MIT lineage noted in sift-extractor `third_party_programs.txt`.
 - Local ORB_SLAM3 edits are applied via `intel-sift` patches/scripts; do not bump the upstream submodule pointer for SIFT work.
 
-## Phase 1 — Harden sift-extractor for SLAM consumers — **ICD build done on intel-fst; deb optional**
+## Phase 1 — Harden sift-extractor for SLAM consumers — **ICD build done on arc; deb optional**
 
 Repo: `edge-ai-libraries/libraries/sift-extractor`
 
@@ -118,9 +159,9 @@ Make the library a dependable shared dependency before either SLAM lands. **API 
 2. **Packaging** — OpenCL-only consumer path (no `icpx`); Debian patterned after `orb-extractor` / `liborb-lze`; optional OpenCV adapter.
 3. **Do not** put ORB-SLAM3 or univloc types inside this library.
 
-**Gate for consumers:** install `libsift-extractor-dev` **or** CMake user-prefix on an OpenCL ICD machine before ORB/Collab SIFT link smoke. **Met on `intel-fst` via CMake prefix.**
+**Gate for consumers:** install `libsift-extractor-dev` **or** CMake user-prefix on an OpenCL ICD machine before ORB/Collab SIFT link smoke. **Met on `arc` via CMake prefix** (also previously on intel-fst).
 
-## Phase 2 — ORB-SLAM3 sample: SIFT front-end (paper path) — **real TUM init done; sustained track open**
+## Phase 2 — ORB-SLAM3 sample: SIFT front-end (paper path) — **real TUM init on intel-fst; not re-run on arc**
 
 Repo: [src/pipelines/orb-slam3-sample](../../src/pipelines/orb-slam3-sample)
 
@@ -135,12 +176,12 @@ Work as **patches** on the submodule (series `patches/0001`–`0005` plus `intel
 | Place-recog BF expand / init-reloc yaml gates | Scaffolded |
 | `-DWITH_SIFT_EXTRACTOR=ON` link | **Done on intel-fst** |
 | EuRoC mono start (SIFT mode) | **Done** (`Feature.type: SIFT`) |
-| Real mono track smoke | **Partial:** TUM `freiburg1_xyz` + `TUM1_SIFT.yaml` — map/KF init OK (OpenCL); sustained local-map track fails (ORB baseline OK). EuRoC zip still unavailable via ethz proxy. |
+| Real mono track smoke | **Partial (intel-fst):** TUM `freiburg1_xyz` + `TUM1_SIFT.yaml` — map/KF init OK (OpenCL); sustained local-map track fails. EuRoC zip still unavailable via ethz proxy. |
 | GPL + commercial-contact notice | Done (sample README) |
 
 Apply: `cd src/pipelines/orb-slam3-sample && ./intel-sift/apply_sift_frontend.sh`
 
-## Phase 3 — Collaborative SLAM: SIFT variant (product path) — **integration done; colcon blocked (no ROS on 26.04)**
+## Phase 3 — Collaborative SLAM: SIFT variant (product path) — **integration done; colcon blocked (no ROS on arc yet)**
 
 Repo: [src/components/collaborative-slam](../../src/components/collaborative-slam)
 
@@ -156,8 +197,8 @@ Mirror `USE_GPU_LEVEL_ZERO` / `liborb-lze` patterns. **Integration correctness f
 | JSON map I/O for float128 descriptors | Done |
 | `-sift` PROVIDES/CONFLICTS/REPLACES + slam `.links` | Done |
 | Vocab path notes in `tracker.yaml` / README | Done |
-| Sources on `intel-fst` | **Synced** under `~/work/robotics-ai-suite/src/components/collaborative-slam` |
-| `colcon` build + tracker/server `-sift` runtime smoke | **Open** — Ubuntu **26.04**, no ROS debs in apt, no passwordless sudo; need user sudo ROS/container or different host |
+| Sources on `arc` | **Synced** under `~/work/robotics-ai-suite/src/components/collaborative-slam` |
+| `colcon` build + tracker/server `-sift` runtime smoke | **Open** — Ubuntu **24.04** (ROS Jazzy eligible); no ROS apt source yet; no passwordless sudo — see sudo block above |
 | Full reloc/merge BF verification parity with paper | Partial — finish during ICD bring-up / Phase 5 |
 
 Launch remains the same as ORB; front-end is compile-time only (`-DUSE_SIFT_EXTRACTOR=ON`).
@@ -171,7 +212,7 @@ Launch remains the same as ORB; front-end is compile-time only (`-DUSE_SIFT_EXTR
 
 ## Phase 5 — Target-HW tuning and optional hardening — **not started**
 
-**Run after moving the code to the target platform (Intel Arc / product SKU).** `arc` (`labrat@10.91.82.130`) is available with OpenCL ICD for this phase.
+**Run on `arc` / product SKU** after Collab colcon clears.
 
 - Timing budgets: extract, match, tracking, place recognition vs real-time FPS.
 - Retune NNDR, inlier gates, keyframe policy, and SIFT vocabulary on representative data.
@@ -185,10 +226,10 @@ Launch remains the same as ORB; front-end is compile-time only (`-DUSE_SIFT_EXTR
 
 | Order | Workstream | Repo | Focus | Status |
 | --- | --- | --- | --- | --- |
-| 1 | sift-extractor SLAM-ready API + OpenCL deb | edge-ai-libraries | Integration | ICD CMake install done; deb optional |
-| 2 | ORB-SLAM3 SIFT patches + provisional vocab + smoke | robotics-ai-suite | Integration | TUM real-seq SIFT map/KF init on intel-fst; sustained track open |
-| 3 | Collab-SLAM `-sift` variant + msgs | robotics-ai-suite | Integration | Wire/packaging done; sources synced; colcon blocked (no ROS on 26.04) |
-| 4 | Docs, license messaging, smoke checklist | robotics-ai-suite (+ library README) | Integration | Done / kept current |
+| 1 | sift-extractor SLAM-ready API + OpenCL deb | edge-ai-libraries | Integration | ICD CMake install **done on arc**; deb optional |
+| 2 | ORB-SLAM3 SIFT patches + provisional vocab + smoke | robotics-ai-suite | Integration | TUM real-seq SIFT map/KF init on **intel-fst**; sustained track open |
+| 3 | Collab-SLAM `-sift` variant + msgs | robotics-ai-suite | Integration | Wire/packaging done; sources on **arc**; colcon blocked (need ROS Jazzy sudo) |
+| 4 | Docs, license messaging, smoke checklist | robotics-ai-suite (+ library README) | Integration | Done / kept current (arc primary) |
 | 5 | Perf/vocab/threshold tuning + optional algo knobs | both, on target HW | Optimization | Not started |
 
 ## Explicit non-goals (Phases 0–4)
@@ -205,10 +246,10 @@ Launch remains the same as ORB; front-end is compile-time only (`-DUSE_SIFT_EXTR
 
 - **Descriptor/BoW blast radius** in Collab-SLAM (matchers, map I/O, msgs)—largest engineering cost; mitigate with compile-time variant and parallel SIFT message fields.
 - **Provisional vocabulary** may make early place recognition look weak—expected until Phase 5; do not block integration on merge rates.
-- **sift-extractor maturity** (static libs, thread model)—Phase 1 ICD install is the hard gate for link smoke, not for perf (**cleared on intel-fst**).
+- **sift-extractor maturity** (static libs, thread model)—Phase 1 ICD install is the hard gate for link smoke, not for perf (**cleared on arc**).
 - **License confusion**—every ORB-SLAM3 SIFT doc must state GPL/commercial fee; Collab path is the shippable one.
 - **False perf conclusions on non-target HW**—do not use early-phase timings to pick OpenCL vs SYCL or to gate merges.
-- **Lab env gaps**—ROS missing on Ubuntu 26.04 ICD host (no apt ROS; sudo required); ethz EuRoC fetch 504 through Intel proxy — TUM via `webshare.cvg.cit.tum.de` works; HF EuRoC is bag/huge zip.
+- **Lab env gaps**—ROS missing on arc until sudo installs Jazzy; ethz EuRoC fetch 504 through Intel proxy — TUM via `webshare.cvg.cit.tum.de` works; HF EuRoC is bag/huge zip.
 
 ## References
 
