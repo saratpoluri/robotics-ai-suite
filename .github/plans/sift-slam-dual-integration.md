@@ -14,7 +14,7 @@ Harden Intel sift-extractor as a shared GPU primitive, integrate it into the ORB
 | --- | --- | --- | --- |
 | `sift-extractor` (edge-ai-libraries) | API gaps, `match.hpp`, OpenCL `debian/`, host_match sources | **Done on arc:** OpenCL-only CMake + user-prefix `~/work/install/sift-extractor` (deps via `~/work/sysroot` deb extract; no sudo). ctest **11/11**; device = Intel Arc Graphics; `extract_and_match` / `time_sift_extract` OK (~2.8 ms median synthetic). **Deb blocked:** needs `sudo apt install debhelper`. | Perf bake |
 | ORB-SLAM3 sample | `intel-sift/` + `0006` wiring, apply script, FSIFT, vocab train, host matcher, GPL callout | **Prior on intel-fst (keep):** `-DWITH_SIFT_EXTRACTOR=ON`; TUM `freiburg1_xyz` map/KF init OK; sustained track fails. **Not re-run on arc** (deps/Pangolin friction; intel-fst covers ORB smoke). | NNDR/inlier/vocab retune |
-| Collaborative SLAM | `USE_SIFT_EXTRACTOR`, wire/msgs/JSON/`-sift` packaging | **Sources synced** to arc `~/work/robotics-ai-suite/src/components/collaborative-slam`. **Blocked:** no `/opt/ros`, no `colcon`/pip; no passwordless sudo. Ubuntu **24.04** → install **ROS Jazzy** (see sudo block below), then `colcon` with `-DUSE_SIFT_EXTRACTOR=ON`. | Threshold/vocab campaign |
+| Collaborative SLAM | `USE_SIFT_EXTRACTOR`, wire/msgs/JSON/`-sift` packaging | **`colcon` SIFT build OK on arc** (`~/work/collab_ws`, `-DUSE_SIFT_EXTRACTOR=ON`). `USE_SIFT_FEATURES` + `sift_orb_compat` compiled; OpenCL SIFT symbols in tracker/server. Server starts; tracker waits for camera_info (no camera). Deps via sysroot + user DBoW2 (no passwordless sudo). | Threshold/vocab campaign; camera/dataset runtime |
 | Docs | Plan + [smoke checklist](sift-slam-integration-smoke.md) + consumer READMEs | Checklist/plan retargeted to **arc** as ICD/Collab primary | Perf report (out of early scope) |
 
 ### Lab bring-up notes (`arc` primary)
@@ -24,7 +24,9 @@ Harden Intel sift-extractor as a shared GPU primitive, integrate it into the ORB
 | `~/work/install/sift-extractor` | CMake install prefix (`PKG_CONFIG_PATH` / `CMAKE_PREFIX_PATH`) |
 | `~/work/sysroot` | Extracted debs (OpenCL headers, OpenCV 4.6, BLAS/LAPACK alternatives links, …) — no sudo |
 | `~/work/edge-ai-libraries/libraries/sift-extractor` | Synced OpenCL sources + `build-opencl` |
-| `~/work/robotics-ai-suite/src/components/collaborative-slam` | Synced Collab-SLAM sources (awaiting ROS Jazzy) |
+| `~/work/robotics-ai-suite/src/components/collaborative-slam` | Synced Collab-SLAM sources (+ local CMake/`univloc_msgs.h` SIFT fixes used for build) |
+| `~/work/collab_ws` | Colcon workspace install: `univloc_msgs` / `univloc_slam` / `univloc_tracker` / `univloc_server` (SIFT) |
+| `~/work/install/dbow2` | User-prefix DBoW2 (`ros-jazzy-dbow2` not in apt) |
 | `~/work/debs` | Cached `.deb` downloads for sysroot |
 
 ### Prior notes (`intel-fst` — ORB smoke only)
@@ -36,41 +38,30 @@ Harden Intel sift-extractor as a shared GPU primitive, integrate it into the ORB
 | `~/work/robotics-ai-suite/.../ORB_SLAM3` | Patched upstream + SIFT Release build |
 | `~/work/datasets/tum/rgbd_dataset_freiburg1_xyz` | TUM mono sequence (tum.de webshare) |
 
-### User sudo commands on `arc` (required for Collab)
+### User sudo commands on `arc` (optional cleanup; Collab SIFT already built via sysroot)
 
-Passwordless sudo is **not** available. Run in a TTY on `arc` (or `ssh` with password):
+Passwordless sudo is **not** available. ROS Jazzy + colcon are already installed. Collab SIFT `colcon` succeeded using `~/work/sysroot` deb extracts + `~/work/install/{sift-extractor,dbow2}`. When a TTY sudo session is available, installing these system-wide reduces sysroot friction:
 
 ```bash
-# 1) Build/dev packages (also unblocks optional sift .deb)
 sudo apt update
 sudo apt install -y \
-  build-essential cmake ninja-build pkg-config \
-  opencl-headers ocl-icd-opencl-dev \
-  libopencv-dev libeigen3-dev \
-  libboost-serialization-dev libssl-dev \
-  python3-pip python3-colcon-common-extensions \
-  debhelper
-
-# 2) ROS 2 Jazzy (Ubuntu 24.04) — then Collab colcon
-sudo apt install -y software-properties-common curl
-sudo curl -sSL https://raw.githubusercontent.com/ros/rosdistro/master/ros.key \
-  -o /usr/share/keyrings/ros-archive-keyring.gpg
-echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/ros-archive-keyring.gpg] http://packages.ros.org/ros2/ubuntu $(. /etc/os-release && echo $UBUNTU_CODENAME) main" | \
-  sudo tee /etc/apt/sources.list.d/ros2.list
-sudo apt update
-sudo apt install -y ros-jazzy-desktop   # or ros-jazzy-ros-base for smaller footprint
-
-# After ROS is installed:
-source /opt/ros/jazzy/setup.bash
-cd ~/work/robotics-ai-suite   # or a colcon ws that includes collaborative-slam
-# ensure CMAKE_PREFIX_PATH includes ~/work/install/sift-extractor
-export CMAKE_PREFIX_PATH="$HOME/work/install/sift-extractor:${CMAKE_PREFIX_PATH:-}"
-colcon build --base-paths src/components/collaborative-slam \
-  --packages-select univloc_slam univloc_tracker univloc_server univloc_msgs \
-  --cmake-args -DUSE_SIFT_EXTRACTOR=ON
+  debhelper \
+  libopencv-dev libboost-dev libboost-serialization-dev \
+  nlohmann-json3-dev libsuitesparse-dev libva-dev libgl-dev \
+  ros-jazzy-cv-bridge ros-jazzy-image-transport ros-jazzy-libg2o
+# Note: ros-jazzy-dbow2 is not published; keep ~/work/install/dbow2 or vendor 3rd/DBoW2.
 ```
 
-If the ROS apt key URL is blocked by proxy, use the host `https_proxy=http://proxy-dmz.intel.com:912` for `curl`/`apt`.
+Rebuild reminder (after sourcing ROS + overlays):
+
+```bash
+source /opt/ros/jazzy/setup.bash
+export CMAKE_PREFIX_PATH="$HOME/work/install/sift-extractor:$HOME/work/install/dbow2:${CMAKE_PREFIX_PATH:-}"
+cd ~/work/collab_ws
+colcon build --base-paths ~/work/robotics-ai-suite/src/components/collaborative-slam/src \
+  --packages-select univloc_msgs univloc_slam univloc_tracker univloc_server \
+  --cmake-args -DUSE_SIFT_EXTRACTOR=ON -DUSE_GPU_LEVEL_ZERO=OFF -DBUILD_TESTING=OFF
+```
 
 ### Key artifacts (robotics-ai-suite)
 
@@ -87,8 +78,9 @@ If the ROS apt key URL is blocked by proxy, use the host `https_proxy=http://pro
 
 1. **Finish OpenCL ICD / Collab on `arc`**
    - ~~sift-extractor OpenCL CMake + ctest on arc~~ **Done.**
+   - ~~Collab `colcon` `-DUSE_SIFT_EXTRACTOR=ON` on arc~~ **Done** (`~/work/collab_ws`; server start + tracker camera wait).
    - Optional: `sudo apt install debhelper` then `dpkg-buildpackage -us -uc -b` in sift-extractor.
-   - Collab: **user sudo ROS Jazzy + colcon tools** (commands above) → `colcon` `-DUSE_SIFT_EXTRACTOR=ON` → tracker/server smoke.
+   - Remaining Collab: provisional SIFT vocab path; camera/bag runtime; land uncommitted CMake/`univloc_msgs.h` fixes; prefer system apt deps over sysroot when sudo available.
    - Sustained SIFT track (ORB path) remains Phase 5-ish unless a quick wiring bug is found.
 2. **Target Arc / SKU (Phase 5)** — timing, NNDR/inlier/vocab retune, ORB vs SIFT campaign on this same `arc` host.
 
@@ -107,7 +99,7 @@ If the ROS apt key URL is blocked by proxy, use the host `https_proxy=http://pro
 - [x] **phase3-collab-slam** — `USE_SIFT_EXTRACTOR` + KF/LM wire encode/decode + `-sift` PROVIDES/links (full colcon needs libsift + ROS)
 - [x] **phase4-docs-integration** — Docs + [sift-slam-integration-smoke.md](sift-slam-integration-smoke.md)
 - [x] **pre-hw-cpu-only** — All remaining work that needs neither OpenCL ICD nor Arc (`dd3cb25`)
-- [ ] **pre-hw-opencl-bringup** — Partial: sift-extractor OpenCL **done on `arc`**; ORB TUM init **done on intel-fst**; remaining: Collab `colcon`/ROS Jazzy on arc (sudo), optional deb, optional EuRoC stage
+- [ ] **pre-hw-opencl-bringup** — Near-done: sift-extractor OpenCL **done on `arc`**; ORB TUM init **done on intel-fst**; Collab SIFT `colcon` **done on arc**; remaining: optional deb, SIFT vocab/camera runtime, land Collab CMake header fixes, optional EuRoC stage
 - [ ] **phase5-target-hw-tuning** — On target HW (`arc`): Arc timing, threshold/vocab retune, optional affine σ / specular masks / SYCL path; ORB vs SIFT coverage/merge/reloc/Hz campaign
 
 ## Goal
@@ -181,7 +173,7 @@ Work as **patches** on the submodule (series `patches/0001`–`0005` plus `intel
 
 Apply: `cd src/pipelines/orb-slam3-sample && ./intel-sift/apply_sift_frontend.sh`
 
-## Phase 3 — Collaborative SLAM: SIFT variant (product path) — **integration done; colcon blocked (no ROS on arc yet)**
+## Phase 3 — Collaborative SLAM: SIFT variant (product path) — **`colcon` SIFT build done on arc**
 
 Repo: [src/components/collaborative-slam](../../src/components/collaborative-slam)
 
@@ -197,9 +189,13 @@ Mirror `USE_GPU_LEVEL_ZERO` / `liborb-lze` patterns. **Integration correctness f
 | JSON map I/O for float128 descriptors | Done |
 | `-sift` PROVIDES/CONFLICTS/REPLACES + slam `.links` | Done |
 | Vocab path notes in `tracker.yaml` / README | Done |
-| Sources on `arc` | **Synced** under `~/work/robotics-ai-suite/src/components/collaborative-slam` |
-| `colcon` build + tracker/server `-sift` runtime smoke | **Open** — Ubuntu **24.04** (ROS Jazzy eligible); no ROS apt source yet; no passwordless sudo — see sudo block above |
-| Full reloc/merge BF verification parity with paper | Partial — finish during ICD bring-up / Phase 5 |
+| Sources on `arc` | Synced under `~/work/robotics-ai-suite/src/components/collaborative-slam` |
+| `colcon` build (`-DUSE_SIFT_EXTRACTOR=ON`) | **Done on arc** — `~/work/collab_ws`; ROS Jazzy + sysroot deps + `~/work/install/{sift-extractor,dbow2}` |
+| `USE_SIFT_FEATURES` / `sift_orb_compat` / OpenCL SIFT in binaries | **Confirmed** (compile defs + `nm` on tracker; static `libsift_extractor.a`) |
+| Tracker/server process smoke | **Partial** — server starts (default ORB vocab path); tracker reaches “Waiting for camera info” with `AMENT_PREFIX_PATH` including sysroot `image_transport`. No camera/bag yet. |
+| Full reloc/merge BF verification parity with paper | Partial — finish with SIFT vocab + dataset / Phase 5 |
+
+**Arc build notes (no passwordless sudo):** `ros-jazzy-dbow2` missing from apt → build DBoW2 to `~/work/install/dbow2`; `ros-jazzy-{cv-bridge,image-transport,libg2o}` + OpenCV/Boost/nlohmann/suitesparse/OpenGL extracted into `~/work/sysroot`. Small in-tree fixes used for the build (not yet committed): plain `target_link_libraries` + `CMP0079` for SIFT in `feature/CMakeLists.txt`; `ament_export_dependencies(sift_extractor)`; `SiftDescriptor` typedef in `include/univloc_msgs.h`.
 
 Launch remains the same as ORB; front-end is compile-time only (`-DUSE_SIFT_EXTRACTOR=ON`).
 
@@ -228,7 +224,7 @@ Launch remains the same as ORB; front-end is compile-time only (`-DUSE_SIFT_EXTR
 | --- | --- | --- | --- | --- |
 | 1 | sift-extractor SLAM-ready API + OpenCL deb | edge-ai-libraries | Integration | ICD CMake install **done on arc**; deb optional |
 | 2 | ORB-SLAM3 SIFT patches + provisional vocab + smoke | robotics-ai-suite | Integration | TUM real-seq SIFT map/KF init on **intel-fst**; sustained track open |
-| 3 | Collab-SLAM `-sift` variant + msgs | robotics-ai-suite | Integration | Wire/packaging done; sources on **arc**; colcon blocked (need ROS Jazzy sudo) |
+| 3 | Collab-SLAM `-sift` variant + msgs | robotics-ai-suite | Integration | Wire/packaging done; **SIFT colcon + binary smoke on arc** |
 | 4 | Docs, license messaging, smoke checklist | robotics-ai-suite (+ library README) | Integration | Done / kept current (arc primary) |
 | 5 | Perf/vocab/threshold tuning + optional algo knobs | both, on target HW | Optimization | Not started |
 
@@ -249,7 +245,7 @@ Launch remains the same as ORB; front-end is compile-time only (`-DUSE_SIFT_EXTR
 - **sift-extractor maturity** (static libs, thread model)—Phase 1 ICD install is the hard gate for link smoke, not for perf (**cleared on arc**).
 - **License confusion**—every ORB-SLAM3 SIFT doc must state GPL/commercial fee; Collab path is the shippable one.
 - **False perf conclusions on non-target HW**—do not use early-phase timings to pick OpenCL vs SYCL or to gate merges.
-- **Lab env gaps**—ROS missing on arc until sudo installs Jazzy; ethz EuRoC fetch 504 through Intel proxy — TUM via `webshare.cvg.cit.tum.de` works; HF EuRoC is bag/huge zip.
+- **Lab env gaps**—ROS Jazzy now on arc; Collab still leans on sysroot/deb-extract (no passwordless sudo). ethz EuRoC fetch 504 through Intel proxy — TUM via `webshare.cvg.cit.tum.de` works; HF EuRoC is bag/huge zip.
 
 ## References
 

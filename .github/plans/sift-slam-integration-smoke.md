@@ -36,10 +36,10 @@ Run on any machine with build deps. **Do not** treat timings as product gates.
 ## Collaborative SLAM (Apache path) — needs libsift + ROS on arc
 
 - [x] Sources synced to arc `~/work/robotics-ai-suite/src/components/collaborative-slam`
-- [ ] Configure with `-DUSE_SIFT_EXTRACTOR=ON` (not with `-DUSE_GPU_LEVEL_ZERO`) — **blocked:** no `/opt/ros`, no `colcon`; no passwordless sudo. Ubuntu **24.04** → install **ROS Jazzy** (see plan sudo block).
-- [ ] `univloc_slam` compiles `feature/sift/sift_orb_compat.*` and defines `USE_SIFT_FEATURES`
-- [ ] Tracker+server same build variant; keyframe/landmark SIFT path exercised
-- [ ] Load provisional SIFT vocab; reloc/merge hooks reachable
+- [x] Configure/build with `-DUSE_SIFT_EXTRACTOR=ON` (not `-DUSE_GPU_LEVEL_ZERO`) on arc `~/work/collab_ws` (ROS Jazzy; CMAKE_PREFIX_PATH includes `~/work/install/sift-extractor` + `~/work/install/dbow2` + sysroot)
+- [x] `univloc_slam` compiles `feature/sift/sift_orb_compat.*` and defines `USE_SIFT_FEATURES` (confirmed in build flags + `nm`)
+- [x] Tracker+server same SIFT build; OpenCL SIFT symbols present in `univloc_tracker_ros` / `univloc_server`; server process starts; tracker reaches camera_info wait (needs `AMENT_PREFIX_PATH` incl. sysroot for `image_transport`)
+- [ ] Load provisional SIFT vocab; reloc/merge hooks reachable (still on default `orb_vocab.dbow2` path; needs camera/bag + SIFT vocab)
 
 ## Stop here until target HW
 
