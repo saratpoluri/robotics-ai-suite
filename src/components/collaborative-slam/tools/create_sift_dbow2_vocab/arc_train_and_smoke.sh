@@ -65,10 +65,13 @@ echo "== training ${VOCAB_OUT} =="
 ls -lh "${VOCAB_OUT}"
 
 echo "== rebuild Collab SIFT (FSIFT bow_vocabulary) =="
+# ROS setup scripts reference unset vars; disable nounset around them.
+set +u
 # shellcheck disable=SC1091
 source /opt/ros/jazzy/setup.bash
+set -u
 export CMAKE_PREFIX_PATH="${SIFT_PREFIX}:${DBOW2_PREFIX}:${SYSROOT}/usr:${SYSROOT}/opt/ros/jazzy:${CMAKE_PREFIX_PATH:-}"
-export LD_LIBRARY_PATH="${SIFT_PREFIX}/lib:${DBOW2_PREFIX}/lib:${SYSROOT}/usr/lib/x86_64-linux-gnu:${SYSROOT}/opt/ros/jazzy/lib/x86_64-linux-gnu:${LD_LIBRARY_PATH:-}"
+export LD_LIBRARY_PATH="${SIFT_PREFIX}/lib:${DBOW2_PREFIX}/lib:${SYSROOT}/usr/lib/x86_64-linux-gnu:${SYSROOT}/usr/lib:${SYSROOT}/opt/ros/jazzy/lib/x86_64-linux-gnu:${LD_LIBRARY_PATH:-}"
 cd "${COLLAB_WS}"
 # Match the known-good arc colcon flags (sysroot OpenCV + USE_PREBUILT_DEPS).
 colcon build --base-paths "${COLLAB_SRC}/src" \
@@ -87,8 +90,10 @@ colcon build --base-paths "${COLLAB_SRC}/src" \
     -DOPENGL_gl_LIBRARY="${SYSROOT}/usr/lib/x86_64-linux-gnu/libGL.so" \
     "-DCMAKE_EXE_LINKER_FLAGS=-L${SYSROOT}/usr/lib -L${SYSROOT}/usr/lib/x86_64-linux-gnu -Wl,-rpath-link,${SYSROOT}/usr/lib:${SYSROOT}/usr/lib/x86_64-linux-gnu -Wl,--allow-shlib-undefined -larmadillo -lminizip -lpq -lmysqlclient -lpcre2-16 -lodbc"
 
+set +u
 # shellcheck disable=SC1091
 source "${COLLAB_WS}/install/setup.bash"
+set -u
 export AMENT_PREFIX_PATH="${SYSROOT}/usr:${AMENT_PREFIX_PATH:-}"
 export LD_LIBRARY_PATH="${SIFT_PREFIX}/lib:${DBOW2_PREFIX}/lib:${SYSROOT}/usr/lib/x86_64-linux-gnu:${SYSROOT}/usr/lib:${SYSROOT}/opt/ros/jazzy/lib/x86_64-linux-gnu:${COLLAB_WS}/install/univloc_slam/lib:${LD_LIBRARY_PATH:-}"
 
