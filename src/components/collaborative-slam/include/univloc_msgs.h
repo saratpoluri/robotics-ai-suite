@@ -10,6 +10,7 @@
 // ROS2
 #include "univloc_msgs/msg/cv_keypoint.hpp"
 #include "univloc_msgs/msg/descriptor.hpp"
+#include "univloc_msgs/msg/sift_descriptor.hpp"
 #include "univloc_msgs/msg/imu_status.hpp"
 #include "univloc_msgs/msg/lidar_status.hpp"
 #include "univloc_msgs/msg/keyframe.hpp"
@@ -39,6 +40,7 @@ namespace univloc_msgs
 
 DECLARE_MSG_TYPES(CvKeypoint)
 DECLARE_MSG_TYPES(Descriptor)
+DECLARE_MSG_TYPES(SiftDescriptor)
 DECLARE_MSG_TYPES(ImuStatus)
 DECLARE_MSG_TYPES(LidarStatus)
 DECLARE_MSG_TYPES(Keyframe)

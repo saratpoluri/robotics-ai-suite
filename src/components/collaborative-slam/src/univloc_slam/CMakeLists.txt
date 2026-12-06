@@ -211,6 +211,12 @@ if(ROS_DISTRO STREQUAL "jazzy" OR ROS_DISTRO STREQUAL "lyrical")
 else()
   ament_export_dependencies(g2o)
 endif()
+if(USE_SIFT_EXTRACTOR)
+  # Consumers of the exported univloc_slam target need sift_extractor on the
+  # link interface (find_dependency before export targets are loaded).
+  find_package(sift_extractor REQUIRED)
+  ament_export_dependencies(sift_extractor)
+endif()
 ament_export_targets(${PROJECT_NAME} HAS_LIBRARY_TARGET)
 ament_package()
 

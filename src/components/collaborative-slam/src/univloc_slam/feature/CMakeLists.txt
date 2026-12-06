@@ -14,9 +14,14 @@ elseif (USE_SIFT_EXTRACTOR)
                ${CMAKE_CURRENT_SOURCE_DIR}/sift/sift_orb_compat.h
                ${CMAKE_CURRENT_SOURCE_DIR}/sift/sift_orb_compat.cc)
     find_package(sift_extractor REQUIRED)
-    target_link_libraries(${PROJECT_NAME} PUBLIC sift_extractor::sift_extractor)
+    # Parent univloc_slam uses plain target_link_libraries; keep the same form.
+    # CMP0079 NEW allows linking the parent target from this subdirectory.
+    cmake_policy(SET CMP0079 NEW)
+    target_link_libraries(${PROJECT_NAME}
+                          sift_extractor::sift_extractor)
     if(TARGET sift_extractor::sift_opencv_adapter)
-      target_link_libraries(${PROJECT_NAME} PUBLIC sift_extractor::sift_opencv_adapter)
+      target_link_libraries(${PROJECT_NAME}
+                            sift_extractor::sift_opencv_adapter)
     endif()
     target_compile_definitions(${PROJECT_NAME} PUBLIC USE_SIFT_FEATURES)
     install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/sift/sift_orb_compat.h
