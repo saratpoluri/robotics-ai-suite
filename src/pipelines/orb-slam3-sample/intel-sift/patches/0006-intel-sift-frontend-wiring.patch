@@ -16,9 +16,10 @@ index 016e743..5523dad 100644
 +    src/SIFTmatcher.cc
 +    include/SIFTextractor.h
 +    include/SIFTmatcher.h)
-+  target_link_libraries(${PROJECT_NAME} PUBLIC sift_extractor::sift_extractor)
++  # Plain signature to match upstream ORB_SLAM3 target_link_libraries style.
++  target_link_libraries(${PROJECT_NAME} sift_extractor::sift_extractor)
 +  if(TARGET sift_extractor::sift_opencv_adapter)
-+    target_link_libraries(${PROJECT_NAME} PUBLIC sift_extractor::sift_opencv_adapter)
++    target_link_libraries(${PROJECT_NAME} sift_extractor::sift_opencv_adapter)
 +  endif()
 +  target_compile_definitions(${PROJECT_NAME} PUBLIC WITH_SIFT_EXTRACTOR=1)
 +  message(STATUS "Intel SIFT front-end enabled")
@@ -184,6 +185,7 @@ index 863c98e..e5d2d31 100644
 +    SIFTextractor* mpIniSIFTextractor = nullptr;
 +    bool mbUseSIFT = false;
 +    std::string mSiftBackend = "opencl";
++    std::string mstrSettingFile;
 +#endif
  
      //BoW
@@ -588,7 +590,7 @@ index 5191451..510d863 100644
 +    mbUseSIFT = false;
 +    mSiftBackend = "opencl";
 +    {
-+        cv::FileStorage fsTmp(strSettingPath, cv::FileStorage::READ);
++        cv::FileStorage fsTmp(mstrSettingFile, cv::FileStorage::READ);
 +        cv::FileNode nodeType = fsTmp["Feature.type"];
 +        if(!nodeType.empty())
 +        {

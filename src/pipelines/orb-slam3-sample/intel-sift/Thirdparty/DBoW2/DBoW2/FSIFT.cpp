@@ -75,7 +75,7 @@ void FSIFT::toMat32F(const std::vector<TDescriptor> &descriptors, cv::Mat &mat)
   const int N = static_cast<int>(descriptors.size());
   mat.create(N, FSIFT::L, CV_32F);
   for (int i = 0; i < N; ++i)
-    descriptors[static_cast<size_t>(i)]->copyTo(mat.row(i));
+    descriptors[static_cast<size_t>(i)].copyTo(mat.row(i));
 }
 
 } // namespace DBoW2

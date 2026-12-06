@@ -8,6 +8,8 @@
 #include <sift_extractor/match.hpp>
 #include <sift_extractor/opencv_adapter.hpp>
 
+#include <opencv2/imgproc.hpp>
+
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>

@@ -14,22 +14,23 @@ Run on any machine with build deps. **Do not** treat timings as product gates.
 
 ## sift-extractor (edge-ai-libraries) — needs OpenCL ICD
 
-- [ ] Configure OpenCL-only: `-DSIFT_ENABLE_SYCL=OFF -DSIFT_ENABLE_OPENCL=ON -DSIFT_BUILD_OPENCV_ADAPTER=ON -DSIFT_BUILD_TESTS=ON`
-- [ ] `ctest -R sift_extractor.host_match` passes (CPU; no GPU required for that test)
-- [ ] Headers install includes `match.hpp`; `SiftFeature` has `octave`/`layer`
-- [ ] `debian/` builds OpenCL-primary packages without `icpx`
+- [x] Configure OpenCL-only: `-DSIFT_ENABLE_SYCL=OFF -DSIFT_ENABLE_OPENCL=ON -DSIFT_BUILD_OPENCV_ADAPTER=ON -DSIFT_BUILD_TESTS=ON` (intel-fst, 2026-12-06)
+- [x] `ctest -R sift_extractor.host_match` passes (and full OpenCL ctest 11/11)
+- [x] Headers install includes `match.hpp`; `SiftFeature` has `octave`/`layer`
+- [ ] `debian/` builds OpenCL-primary packages without `icpx` (CMake user-prefix install used; deb not yet built)
 
 ## ORB-SLAM3 sample (GPL path) — needs libsift + OpenCL ICD
 
 - [x] `ORB_SLAM3` sources present; `./intel-sift/apply_sift_frontend.sh`
-- [ ] Configure with `-DWITH_SIFT_EXTRACTOR=ON` after `libsift-extractor-dev` install
-- [ ] Library links `SIFTextractor` / `SIFTmatcher`
+- [x] Configure with `-DWITH_SIFT_EXTRACTOR=ON` after libsift install (user prefix on intel-fst)
+- [x] Library links `SIFTextractor` / `SIFTmatcher` (symbols present in `libORB_SLAM3.so`)
 - [x] README license callout present
-- [ ] EuRoC mono smoke (SIFT mode starts / tracks)
+- [x] SIFT mode **starts** (`Feature.type: SIFT (backend=opencl)`); standalone OpenCL extract OK (1000 kps)
+- [ ] EuRoC mono **tracks** on real sequence (ethz download blocked by proxy; synthetic seq did not init / 0 KFs; SaveTrajectoryEuRoC segfaults after Shutdown on empty map — upstream-ish)
 
 ## Collaborative SLAM (Apache path) — needs libsift + OpenCL ICD
 
-- [ ] Configure with `-DUSE_SIFT_EXTRACTOR=ON` (not with `-DUSE_GPU_LEVEL_ZERO`)
+- [ ] Configure with `-DUSE_SIFT_EXTRACTOR=ON` (not with `-DUSE_GPU_LEVEL_ZERO`) — blocked: no ROS/`colcon` on intel-fst/arc
 - [ ] `univloc_slam` compiles `feature/sift/sift_orb_compat.*` and defines `USE_SIFT_FEATURES`
 - [ ] Tracker+server same build variant; keyframe/landmark SIFT path exercised
 - [ ] Load provisional SIFT vocab; reloc/merge hooks reachable
